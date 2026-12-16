@@ -19,6 +19,7 @@ function resolveBin(envKey, name) {
 function resolveModelPath() {
   if (process.env.WHISPER_MODEL_PATH) return process.env.WHISPER_MODEL_PATH;
   const candidates = [
+    path.join(os.homedir(), '.critr', 'models', 'ggml-base.en.bin'),
     path.join(os.homedir(), '.critr', 'models', 'ggml-tiny.en.bin'),
     path.join(os.homedir(), '.cache', 'whisper', 'ggml-tiny.en.bin')
   ];
@@ -35,7 +36,7 @@ export async function transcribeAudio(inputAudioPath, workDir) {
   const modelPath = resolveModelPath();
   if (!fsSync.existsSync(modelPath)) {
     throw new Error(
-      `Whisper model not found at ${modelPath}. Download ggml-tiny.en.bin there or set WHISPER_MODEL_PATH.`
+      `Whisper model not found at ${modelPath}. Download ggml-base.en.bin there or set WHISPER_MODEL_PATH.`
     );
   }
   const base = path.join(workDir, `critique-${Date.now()}`);
@@ -46,18 +47,18 @@ export async function transcribeAudio(inputAudioPath, workDir) {
   await execFileAsync(FFMPEG, [
     '-y',
     '-i', inputAudioPath,
+    '-af', 'apad=pad_dur=0.5',
     '-ar', '16000',
     '-ac', '1',
     '-c:a', 'pcm_s16le',
     wavPath
   ]);
 
-  // Run whisper-cli with phrase-length splitting so timeline bindings stay tight
+  // Keep natural speech boundaries. Character limits can split a single instruction.
   await execFileAsync(WHISPER, [
     '-m', modelPath,
     '-f', wavPath,
-    '-ml', '72',
-    '-sow',
+    '-l', 'en',
     '-oj',
     '-of', outPrefix
   ]);
@@ -79,8 +80,22 @@ export async function transcribeAudio(inputAudioPath, workDir) {
   return rawSegments;
 }
 
-const AVOID_RE = /\b(ignore|avoid|not too|don't|do not|too much|hate|dislike|less of|no |skip|drop the|dial back|without|never|isn't|aren't|doesn't)\b/i;
-const KEEP_RE = /\b(love|like|keep|want|great|nice|yes|awesome|perfect|really into|obsessed|feel like|vibe|gorgeous|clean|crisp|warm|soft|tactile)\b/i;
+const UNCERTAIN_RE = /\b((?:don'?t|do not) (?:really )?know (?:if|whether|how i feel)|not (?:quite |really )?sure|unsure|undecided|on the fence|mixed feelings|can'?t (?:decide|tell)|maybe|might like|or not)\b/i;
+const AVOID_RE = /\b(avoid|(?:don'?t|do not)(?! know| mind)|shouldn't|never|hate|dislike|skip|drop the|dial back|less of|too (much|many|busy|dark|bright|loud|dense|heavy|small|big)|not a fan|doesn't work)\b|^(?:no|not)\s/i;
+const KEEP_RE = /\b(love|prefer|want|great|perfect|gorgeous|really into|obsessed with|i (really )?like|we like|would like|should use|works well)\b|^(please |let's |do )?(keep|use|make|add|include|try|bring|increase|reduce|go with|more of|do)\b/i;
+
+// Estimate clause times within Whisper's segment so separate directions can follow focus changes.
+function splitDirections(segment) {
+  const { text, startMs, endMs } = segment;
+  const parts = text.split(/(?<=[.!?;])\s+|\s+(?=but\b|and (?:i|we|not|no|don['’]?t|do|avoid|keep|use|make|add|skip|never)\b)|(?<=,)\s+(?=(?:don['’]?t|do not|avoid|keep|use|i (?:love|like|want))\b)/i);
+  let offset = 0;
+  const timeAt = (i) => startMs + Math.round((endMs - startMs) * i / text.length);
+  return parts.map((part) => {
+    const start = text.indexOf(part, offset);
+    offset = start + part.length;
+    return { text: part, startMs: timeAt(start), endMs: timeAt(offset) };
+  });
+}
 
 const DIMENSION_RULES = [
   { dim: 'color', re: /\b(color|colour|palette|warm|cool|amber|terracotta|cobalt|green|blue|red|cream|beige|dark|light|contrast|shadow|glow|tone|tint|pastel|muted|saturated)\b/i },
@@ -92,7 +107,12 @@ const DIMENSION_RULES = [
 ];
 
 export function classifySegment(text) {
-  const stance = AVOID_RE.test(text) ? 'avoid' : KEEP_RE.test(text) ? 'keep' : 'note';
+  const phrase = text.replace(/’/g, "'").replace(/^(but|and)\s+/i, '');
+  let stance = 'note';
+  if (!UNCERTAIN_RE.test(phrase)) {
+    if (AVOID_RE.test(phrase)) stance = 'avoid';
+    else if (KEEP_RE.test(phrase)) stance = 'keep';
+  }
   const dimensions = DIMENSION_RULES.filter((r) => r.re.test(text)).map((r) => r.dim);
   return {
     stance,
@@ -107,7 +127,7 @@ export function classifySegment(text) {
 export function bindTimelineToSegments(segments, timeline = []) {
   const sorted = [...timeline].sort((a, b) => a.t - b.t);
 
-  return segments.map((seg, idx) => {
+  return segments.flatMap(splitDirections).map((seg, idx) => {
     const segStart = seg.startMs;
     const segEnd = Math.max(seg.endMs, segStart + 500);
     const segMid = (segStart + segEnd) / 2;

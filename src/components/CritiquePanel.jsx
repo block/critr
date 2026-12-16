@@ -11,10 +11,13 @@ export default function CritiquePanel({
   board,
   onClose,
   onFocusItemId,
+  onHoverItemId,
   onUpdateSegment,
   onDeleteSegment,
   onOpenExport
 }) {
+  React.useEffect(() => () => onHoverItemId(null), [board.id, onHoverItemId]);
+
   const itemById = new Map((board?.items || []).map((i) => [i.id, i]));
   const critiques = board?.critiques || [];
 
@@ -61,19 +64,21 @@ export default function CritiquePanel({
                   <div
                     key={seg.id}
                     className="seg-card"
+                    onMouseEnter={() => onHoverItemId(refItem?.id ?? null)}
+                    onMouseLeave={() => onHoverItemId(null)}
                     onClick={() => refItem && onFocusItemId(refItem.id)}
                   >
                     <div className="seg-card-top">
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <button
                           className={`stance-pill ${seg.stance}`}
-                          title="Click to switch Keep / Avoid / Note"
+                          title="Click to switch Do / Don’t / Note"
                           onClick={(e) => {
                             e.stopPropagation();
                             onUpdateSegment(crit.id, seg.id, { stance: cycleStance(seg.stance) });
                           }}
                         >
-                          {seg.stance}
+                          {seg.stance === 'keep' ? 'Do' : seg.stance === 'avoid' ? 'Don’t' : 'Note'}
                         </button>
                         <span
                           style={{
