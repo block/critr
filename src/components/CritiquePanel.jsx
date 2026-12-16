@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Trash2, FolderOutput } from 'lucide-react';
+import { X, Trash2, FolderOutput, Compass } from 'lucide-react';
 
 function fmtMs(ms = 0) {
   const s = Math.floor(ms / 1000);
@@ -14,7 +14,8 @@ export default function CritiquePanel({
   onHoverItemId,
   onUpdateSegment,
   onDeleteSegment,
-  onOpenExport
+  onOpenExport,
+  onOpenDiscover
 }) {
   React.useEffect(() => () => onHoverItemId(null), [board.id, onHoverItemId]);
 
@@ -47,10 +48,21 @@ export default function CritiquePanel({
         </div>
       ) : (
         <>
-          <button className="btn btn-primary btn-sm" onClick={onOpenExport}>
-            <FolderOutput size={13} />
-            <span>Export Direction Pack</span>
-          </button>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="btn btn-sm"
+              style={{ flex: 1 }}
+              onClick={onOpenDiscover}
+              title="Pull fresh visual references matching what you liked"
+            >
+              <Compass size={13} />
+              <span>Find More</span>
+            </button>
+            <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onOpenExport}>
+              <FolderOutput size={13} />
+              <span>Export</span>
+            </button>
+          </div>
 
           {[...critiques].reverse().map((crit) => (
             <div key={crit.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

@@ -17,6 +17,7 @@ import {
   bindTimelineToSegments
 } from './whisper.js';
 import { exportBoardToLocalFolder } from './exporter.js';
+import { discoverReferences } from './discover.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -309,13 +310,28 @@ const server = http.createServer(async (req, res) => {
         const board = await readBoard(id);
         const body = await readJsonBody(req);
         const targetUrl = (body.url || '').trim();
+        const fallbackUrl = (body.fallbackUrl || '').trim();
         if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
           return sendJson(res, 400, { error: 'Provide an http(s) URL' });
         }
-        const resp = await fetch(targetUrl);
-        if (!resp.ok) return sendJson(res, 400, { error: `Fetch failed (${resp.status})` });
+        const fetchOpts = {
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+          },
+          signal: AbortSignal.timeout(15000)
+        };
+        let resp = await fetch(targetUrl, fetchOpts).catch(() => null);
+        let fetchedUrl = targetUrl;
+        if ((!resp || !resp.ok) && fallbackUrl.startsWith('http')) {
+          resp = await fetch(fallbackUrl, fetchOpts).catch(() => null);
+          fetchedUrl = fallbackUrl;
+        }
+        if (!resp || !resp.ok) {
+          return sendJson(res, 400, { error: `Fetch failed (${resp?.status || 'network'})` });
+        }
         const contentType = resp.headers.get('content-type') || 'application/octet-stream';
-        const urlPath = new URL(targetUrl).pathname;
+        const urlPath = new URL(fetchedUrl).pathname;
         let ext = path.extname(urlPath).split('?')[0].toLowerCase();
         if (!ext || ext.length > 5) {
           if (contentType.includes('png')) ext = '.png';
@@ -352,18 +368,33 @@ const server = http.createServer(async (req, res) => {
           title: body.title || safeBase.replace(/-/g, ' '),
           kind,
           filename: uniqueName,
-          sourceUrl: targetUrl,
+          sourceUrl: body.sourcePageUrl || targetUrl,
           poster,
           waveform,
           duration: meta.duration,
           width: meta.width,
           height: meta.height,
-          palette: [],
+          palette: Array.isArray(body.swatches) ? body.swatches.slice(0, 5) : [],
           createdAt: Date.now()
         };
         board.items = [...(board.items || []), item];
         await writeBoard(board);
         return sendJson(res, 201, { item, board });
+      }
+
+      // POST /api/boards/:id/discover — synthesize combined search angles & pull curated visual refs
+      if (req.method === 'POST' && sub === '/discover') {
+        const board = await readBoard(id);
+        const body = await readJsonBody(req);
+        const result = await discoverReferences(board, {
+          customAngles: body.customAngles || null,
+          extraPrompt: body.extraPrompt || '',
+          sourcePreset: body.sourcePreset || 'auto',
+          excludeUrls: Array.isArray(body.excludeUrls) ? body.excludeUrls : [],
+          passedNotes: Array.isArray(body.passedNotes) ? body.passedNotes : [],
+          limit: Number(body.limit || 12)
+        });
+        return sendJson(res, 200, result);
       }
 
       // POST /api/boards/:id/critiques — transcribe voice critique + bind timeline
