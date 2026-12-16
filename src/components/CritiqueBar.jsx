@@ -1,0 +1,358 @@
+import React, { useRef, useState } from 'react';
+import {
+  Mic,
+  Square,
+  Keyboard,
+  Crosshair,
+  ArrowUp,
+  Plus,
+  X,
+  Upload,
+  Link2,
+  Sparkles,
+  ArrowRight
+} from 'lucide-react';
+
+function fmtTimer(sec) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * Minimalist radial tick audio gauge inspired by Laras Espresso's radial dial
+ */
+function RadialMicMeter({ level = 0 }) {
+  const ticks = 18;
+  const activeCount = Math.max(2, Math.round(level * ticks));
+  return (
+    <svg className="radial-meter" viewBox="0 0 40 40" aria-hidden="true">
+      {Array.from({ length: ticks }).map((_, i) => {
+        const angle = (i / ticks) * Math.PI * 2 - Math.PI / 2;
+        const lit = i < activeCount;
+        const inner = lit ? 10 : 12.5;
+        const outer = lit ? 17.5 : 16;
+        const x1 = 20 + Math.cos(angle) * inner;
+        const y1 = 20 + Math.sin(angle) * inner;
+        const x2 = 20 + Math.cos(angle) * outer;
+        const y2 = 20 + Math.sin(angle) * outer;
+        return (
+          <line
+            key={i}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke={lit ? '#FAA164' : 'rgba(255,255,255,0.24)'}
+            strokeWidth={lit ? 1.8 : 1.1}
+            strokeLinecap="round"
+            style={{ transition: 'all 80ms linear' }}
+          />
+        );
+      })}
+      <circle cx="20" cy="20" r="3" fill="#FAA164" />
+    </svg>
+  );
+}
+
+export default function CritiqueBar({
+  isRecording,
+  isTranscribing,
+  elapsedSec,
+  micLevel,
+  focusedItem,
+  loadingDemo,
+  onStartRecord,
+  onStopRecord,
+  onSubmitTypedNote,
+  onUploadFiles,
+  onImportUrl,
+  onLoadDemo
+}) {
+  const fileInputRef = useRef(null);
+  const [trayOpen, setTrayOpen] = useState(false);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [urlVal, setUrlVal] = useState('');
+  const [importingUrl, setImportingUrl] = useState(false);
+  const [typingOpen, setTypingOpen] = useState(false);
+  const [typedText, setTypedText] = useState('');
+
+  const handleSendNote = async (e) => {
+    e.preventDefault();
+    if (!typedText.trim()) return;
+    await onSubmitTypedNote(typedText.trim());
+    setTypedText('');
+    setTypingOpen(false);
+  };
+
+  const handleUrlSubmit = async (e) => {
+    e.preventDefault();
+    if (!urlVal.trim()) return;
+    setImportingUrl(true);
+    try {
+      await onImportUrl(urlVal.trim());
+      setUrlVal('');
+      setUrlOpen(false);
+      setTrayOpen(false);
+    } finally {
+      setImportingUrl(false);
+    }
+  };
+
+  if (isRecording) {
+    return (
+      <div className="director-dock-wrap">
+        <div className="critique-hud is-recording">
+          <RadialMicMeter level={micLevel} />
+          <span
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontVariantNumeric: 'tabular-nums',
+              fontSize: 13,
+              fontWeight: 600,
+              minWidth: 38
+            }}
+          >
+            {fmtTimer(elapsedSec)}
+          </span>
+
+          <div className="hud-focus-pill">
+            <Crosshair size={12} />
+            <span>
+              {focusedItem ? focusedItem.title : 'Hover, box, scrub, or tap a sound'}
+            </span>
+          </div>
+
+          <button
+            className="btn btn-accent"
+            style={{ height: 36, padding: '0 15px', fontSize: 12.5 }}
+            onClick={onStopRecord}
+          >
+            <Square size={10} fill="currentColor" />
+            <span>Finish Critique</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isTranscribing) {
+    return (
+      <div className="director-dock-wrap">
+        <div className="critique-hud" style={{ padding: '0 18px' }}>
+          <span className="rec-dot" />
+          <span style={{ fontSize: 13 }}>
+            Transcribing with local Whisper…
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  const notePlaceholder = focusedItem
+    ? `Add note on "${focusedItem.title}"…`
+    : 'Add a critique note…';
+
+  return (
+    <div className="director-dock-wrap">
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/*,video/*,audio/*"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          if (e.target.files?.length) {
+            onUploadFiles(Array.from(e.target.files));
+            setTrayOpen(false);
+          }
+          e.target.value = '';
+        }}
+      />
+
+      {/* Staggered frosted action tiles (animation ref homage) */}
+      {trayOpen && !urlOpen && (
+        <div className="action-tray">
+          <button
+            type="button"
+            className="action-tile"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload size={18} strokeWidth={1.7} />
+            <span className="action-tile-label">
+              Add
+              <br />
+              Media
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="action-tile"
+            onClick={() => setUrlOpen(true)}
+          >
+            <Link2 size={18} strokeWidth={1.7} />
+            <span className="action-tile-label">
+              Clip
+              <br />
+              URL
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className="action-tile"
+            disabled={loadingDemo}
+            onClick={() => {
+              onLoadDemo();
+              setTrayOpen(false);
+            }}
+          >
+            <Sparkles size={18} strokeWidth={1.7} />
+            <span className="action-tile-label">
+              {loadingDemo ? (
+                'Loading…'
+              ) : (
+                <>
+                  Sample
+                  <br />
+                  Assets
+                </>
+              )}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Clean inline URL clipper pill */}
+      {urlOpen && (
+        <form className="action-url-pop" onSubmit={handleUrlSubmit}>
+          <Link2 size={14} color="#777777" />
+          <input
+            autoFocus
+            className="hud-input"
+            style={{ background: 'transparent', border: 'none', padding: '5px 4px', width: 290 }}
+            value={urlVal}
+            onChange={(e) => setUrlVal(e.target.value)}
+            placeholder="Paste image, video, or audio URL…"
+          />
+          <button
+            className="circle-btn circle-btn-dark circle-btn-sm"
+            type="submit"
+            disabled={importingUrl || !urlVal.trim()}
+            aria-label="Clip URL"
+          >
+            <ArrowRight size={13} />
+          </button>
+          <button
+            className="circle-btn circle-btn-sm"
+            type="button"
+            onClick={() => setUrlOpen(false)}
+            aria-label="Cancel URL clip"
+          >
+            <X size={13} />
+          </button>
+        </form>
+      )}
+
+      {/* Primary Floating Director Dock — unified 50px pill with 38px concentric controls */}
+      <div className="critique-hud">
+        <button
+          type="button"
+          className="hud-add-btn"
+          onClick={() => {
+            setUrlOpen(false);
+            setTypingOpen(false);
+            setTrayOpen((v) => !v);
+          }}
+          title={trayOpen ? 'Close add menu' : 'Add visuals, video, or sound'}
+          aria-label={trayOpen ? 'Close add menu' : 'Add media'}
+        >
+          {trayOpen ? <X size={16} strokeWidth={1.8} /> : <Plus size={17} strokeWidth={1.8} />}
+        </button>
+
+        <span className="hud-divider" aria-hidden="true" />
+
+        {/* Unified Voice ↔ Text Critique Capsule */}
+        <div className={`critique-capsule ${typingOpen ? 'is-typing' : ''}`}>
+          {typingOpen ? (
+            <form className="capsule-text-form" onSubmit={handleSendNote}>
+              <button
+                type="button"
+                className="capsule-icon-btn"
+                onClick={() => {
+                  setTypingOpen(false);
+                  onStartRecord();
+                }}
+                title="Switch to voice critique"
+                aria-label="Switch to voice critique"
+              >
+                <Mic size={14} />
+              </button>
+
+              <input
+                autoFocus
+                className="capsule-text-input"
+                value={typedText}
+                onChange={(e) => setTypedText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setTypingOpen(false);
+                }}
+                placeholder={notePlaceholder}
+              />
+
+              <button
+                type="submit"
+                className={`capsule-icon-btn ${typedText.trim() ? 'is-send-ready' : ''}`}
+                disabled={!typedText.trim()}
+                title="Add critique note"
+                aria-label="Send note"
+              >
+                <ArrowUp size={15} strokeWidth={2} />
+              </button>
+
+              <button
+                type="button"
+                className="capsule-icon-btn"
+                onClick={() => setTypingOpen(false)}
+                title="Back to voice"
+                aria-label="Close text input"
+              >
+                <X size={14} strokeWidth={1.8} />
+              </button>
+            </form>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="capsule-voice-btn"
+                onClick={() => {
+                  setTrayOpen(false);
+                  setUrlOpen(false);
+                  onStartRecord();
+                }}
+              >
+                <Mic size={14} />
+                <span>Record Critique</span>
+              </button>
+
+              <button
+                type="button"
+                className="capsule-icon-btn"
+                onClick={() => {
+                  setTrayOpen(false);
+                  setUrlOpen(false);
+                  setTypingOpen(true);
+                }}
+                title="Type a critique note instead"
+                aria-label="Type a quick critique note"
+              >
+                <Keyboard size={14} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,36 +1,61 @@
-# critr README
+# Critr
 
-Congrats, project leads! You got a new project to grow!
+> Show, don't prompt. Voice-critiqued moodboards for AI agents.
 
-This stub is meant to help you form a strong community around your work. It's yours to adapt, and may 
-diverge from this initial structure. Just keep the files seeded in this repo, and the rest is yours to evolve! 
+**Critr** is a local-first creative direction studio for turning visual, motion, and audio references—plus spoken critique—into structured **Direction Packs** that AI coding and design agents can read directly.
 
-## Introduction
+## What It Does
 
-Orient users to the project here. This is a good place to start with an assumption
-that the user knows very little - so start with the Big Picture and show how this
-project fits into it.
+1. **Pin-Up Wall** — Drop images, short videos, GIFs, or audio clips onto a board (or paste with `⌘V` / clip from a URL). Color palettes are automatically extracted from each visual reference.
+2. **Voice Critique + Attention Binding** — Hit **Record Critique** and talk naturally while hovering cards, dragging highlight boxes around specific details, scrubbing video moments, or triggering audio clips. Local Whisper transcribes your speech and automatically binds each remark to the exact reference, cropped detail, or video timestamp you were interacting with.
+3. **Export Direction Pack** — One click writes a self-contained folder to `~/moodboards/<board-slug>/` containing:
+   - `DIRECTION.md` — Structured Keep / Avoid guardrails, extracted swatches, per-reference notes, and raw transcripts
+   - `tokens.json` — Machine-readable swatches, audio references, principles, and callout coordinates
+   - `contact-sheet.png` — Numbered visual overview of references, crops, and video keyframes
+   - `refs/` — Original source files, cropped detail PNGs, and extracted video keyframes
 
-Then maybe a dive into what this project does.
+## Prerequisites
 
-Diagrams and other visuals are helpful here. Perhaps code snippets showing usage.
+- **Node.js** 20+
+- **ffmpeg / ffprobe** (for media probing, audio conversion, image crops, and video keyframes)
+- **whisper-cpp** (`whisper-cli`) + a local Whisper model for on-device voice transcription
 
-Project leads should complete, alongside this `README`:
+On macOS with Homebrew:
 
-* [CODEOWNERS](./CODEOWNERS) - set project lead(s)
-* [CONTRIBUTING.md](./CONTRIBUTING.md) - Fill out how to: install prereqs, build, test, run, access CI, chat, discuss, file issues
-* [Bug-report.md](.github/ISSUE_TEMPLATE/bug-report.md) - Fill out `Assignees` add codeowners @names
-* [config.yml](.github/ISSUE_TEMPLATE/config.yml) - remove "(/add your discord channel..)" and replace the url with your Discord channel if applicable
+```bash
+brew install ffmpeg whisper-cpp
+mkdir -p ~/.critr/models
+curl -L -o ~/.critr/models/ggml-tiny.en.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+```
 
-The other files in this template repo may be used as-is:
+> You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
 
-* [GOVERNANCE.md](./GOVERNANCE.md)
-* [LICENSE](./LICENSE)
+## Getting Started
 
-## Project Resources
+```bash
+npm install
+npm run build
+npm start
+```
 
-| Resource                                   | Description                                                                    |
-| ------------------------------------------ | ------------------------------------------------------------------------------ |
-| [CODEOWNERS](./CODEOWNERS)                 | Outlines the project lead(s)                                                   |
-| [GOVERNANCE.md](./GOVERNANCE.md)           | Project governance                                                             |
-| [LICENSE](./LICENSE)                       | Apache License, Version 2.0                                                    |
+Then open **http://localhost:4321**.
+
+For frontend hot-reload during development, run the API server and Vite dev server in two terminals:
+
+```bash
+npm start
+npm run dev
+```
+
+## Storage & Privacy
+
+- All boards and uploaded media are stored locally in `~/moodboards/.workspace/`.
+- Exported Direction Packs are written locally to `~/moodboards/<board-slug>/`.
+- Voice transcription runs 100% locally via `whisper-cli`; nothing is sent to external APIs.
+
+## License & Governance
+
+- [LICENSE](./LICENSE) — Apache License, Version 2.0
+- [GOVERNANCE.md](./GOVERNANCE.md) — Project governance
+- [CODEOWNERS](./CODEOWNERS) — Project leads

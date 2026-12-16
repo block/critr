@@ -1,0 +1,197 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Mic,
+  Square,
+  FolderOutput,
+  Plus,
+  MessageSquare,
+  ChevronDown,
+  Layers,
+  ArrowRight
+} from 'lucide-react';
+
+export default function TopBar({
+  boards,
+  board,
+  drawerOpen,
+  onToggleDrawer,
+  onSelectBoard,
+  onCreateBoard,
+  isRecording,
+  isTranscribing,
+  onToggleRecord,
+  onOpenExport
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+        setCreating(false);
+        setNewName('');
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setCreating(false);
+        setNewName('');
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menuOpen]);
+
+  const handleCreateSubmit = async (e) => {
+    e.preventDefault();
+    const trimmed = newName.trim();
+    if (!trimmed) return;
+    await onCreateBoard(trimmed);
+    setNewName('');
+    setCreating(false);
+    setMenuOpen(false);
+  };
+
+  return (
+    <header className="topbar">
+      <div className="topbar-left">
+        <div className="brand-mark">
+          <span>Critr</span>
+        </div>
+      </div>
+
+      <div className="topbar-right">
+        {/* Clean Boards Switcher + Creator Popover */}
+        <div className="boards-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className={`btn btn-sm ${menuOpen ? 'btn-primary' : 'btn-ghost'}`}
+            onClick={() => {
+              setMenuOpen((v) => !v);
+              setCreating(false);
+            }}
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+          >
+            <Layers size={13} />
+            <span>Boards</span>
+            <ChevronDown
+              size={12}
+              style={{
+                transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1)'
+              }}
+            />
+          </button>
+
+          {menuOpen && (
+            <div className="boards-popover" role="menu">
+              <div className="boards-popover-label">Your Boards</div>
+              <div className="boards-popover-list">
+                {boards.map((b) => {
+                  const isCurrent = b.id === board?.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className={`boards-popover-item ${isCurrent ? 'active' : ''}`}
+                      onClick={() => {
+                        onSelectBoard(b.id);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        {b.title || 'Untitled'}
+                      </span>
+                      {isCurrent && <span className="boards-popover-dot" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="boards-popover-divider" />
+
+              {creating ? (
+                <form className="boards-new-form" onSubmit={handleCreateSubmit}>
+                  <input
+                    autoFocus
+                    className="field-input"
+                    style={{ padding: '6px 11px', fontSize: 12.5 }}
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder="Board name…"
+                  />
+                  <button
+                    type="submit"
+                    className="circle-btn circle-btn-dark circle-btn-sm"
+                    disabled={!newName.trim()}
+                    aria-label="Create board"
+                  >
+                    <ArrowRight size={13} />
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  className="boards-new-btn"
+                  onClick={() => setCreating(true)}
+                >
+                  <Plus size={14} />
+                  <span>New board</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        <button
+          className={`btn btn-sm ${drawerOpen ? 'btn-primary' : 'btn-ghost'}`}
+          onClick={onToggleDrawer}
+          title="Toggle critique timeline"
+        >
+          <MessageSquare size={13} />
+          <span>Notes</span>
+        </button>
+
+        {(isRecording || isTranscribing) && (
+          <button
+            className={`btn btn-sm btn-record ${isRecording ? 'recording' : ''}`}
+            disabled={isTranscribing || !board}
+            onClick={onToggleRecord}
+          >
+            {isRecording ? <Square size={11} fill="currentColor" /> : <Mic size={13} />}
+            <span>
+              {isTranscribing
+                ? 'Transcribing…'
+                : 'Stop Recording'}
+            </span>
+          </button>
+        )}
+
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={!board}
+          onClick={onOpenExport}
+        >
+          <FolderOutput size={13} />
+          <span>Export</span>
+        </button>
+      </div>
+    </header>
+  );
+}

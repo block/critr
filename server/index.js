@@ -1,0 +1,480 @@
+import http from 'node:http';
+import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import {
+  detectKind,
+  probeMedia,
+  extractVideoPoster,
+  extractVideoFrame,
+  extractAudioWaveform,
+  generateDemoAssets
+} from './media.js';
+import {
+  transcribeAudio,
+  bindTimelineToSegments
+} from './whisper.js';
+import { exportBoardToLocalFolder } from './exporter.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DIST_DIR = path.resolve(__dirname, '../dist');
+const WORKSPACE_ROOT = path.join(os.homedir(), 'moodboards', '.workspace');
+const PORT = Number(process.env.PORT || 4321);
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg',
+  '.json': 'application/json; charset=utf-8'
+};
+
+await fs.mkdir(WORKSPACE_ROOT, { recursive: true });
+
+function boardDir(id) {
+  const safe = String(id).replace(/[^a-zA-Z0-9_-]/g, '');
+  return path.join(WORKSPACE_ROOT, safe);
+}
+
+async function readBoard(id) {
+  const file = path.join(boardDir(id), 'board.json');
+  const raw = await fs.readFile(file, 'utf8');
+  return JSON.parse(raw);
+}
+
+async function writeBoard(board) {
+  const dir = boardDir(board.id);
+  await fs.mkdir(path.join(dir, 'media'), { recursive: true });
+  board.updatedAt = Date.now();
+  await fs.writeFile(path.join(dir, 'board.json'), JSON.stringify(board, null, 2), 'utf8');
+  return board;
+}
+
+async function listBoards() {
+  const entries = await fs.readdir(WORKSPACE_ROOT, { withFileTypes: true }).catch(() => []);
+  const boards = [];
+  for (const ent of entries) {
+    if (!ent.isDirectory()) continue;
+    try {
+      const b = await readBoard(ent.name);
+      boards.push({
+        id: b.id,
+        title: b.title,
+        description: b.description || '',
+        itemCount: (b.items || []).length,
+        critiqueCount: (b.critiques || []).length,
+        lastExportPath: b.lastExportPath || null,
+        updatedAt: b.updatedAt || b.createdAt || 0
+      });
+    } catch {
+      // skip invalid
+    }
+  }
+  return boards.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+function sendJson(res, status, data) {
+  const body = JSON.stringify(data);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.end(body);
+}
+
+async function readBodyBuffer(req, maxBytes = 120 * 1024 * 1024) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of req) {
+    total += chunk.length;
+    if (total > maxBytes) throw new Error('Payload too large');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
+async function readJsonBody(req) {
+  const buf = await readBodyBuffer(req);
+  if (!buf.length) return {};
+  return JSON.parse(buf.toString('utf8'));
+}
+
+function serveFileWithRanges(req, res, filePath) {
+  if (!fsSync.existsSync(filePath)) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+  const stat = fsSync.statSync(filePath);
+  const ext = path.extname(filePath).toLowerCase();
+  const mime = MIME_TYPES[ext] || 'application/octet-stream';
+  const range = req.headers.range;
+
+  if (range) {
+    const match = /bytes=(\d+)-(\d*)/.exec(range);
+    if (match) {
+      const start = parseInt(match[1], 10);
+      const end = match[2] ? Math.min(parseInt(match[2], 10), stat.size - 1) : stat.size - 1;
+      const chunkSize = end - start + 1;
+      res.writeHead(206, {
+        'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+        'Accept-Ranges': 'bytes',
+        'Content-Length': chunkSize,
+        'Content-Type': mime
+      });
+      fsSync.createReadStream(filePath, { start, end }).pipe(res);
+      return;
+    }
+  }
+
+  res.writeHead(200, {
+    'Content-Length': stat.size,
+    'Accept-Ranges': 'bytes',
+    'Content-Type': mime
+  });
+  fsSync.createReadStream(filePath).pipe(res);
+}
+
+function mergeRulesFromSegments(existingRules = [], segments = []) {
+  const seen = new Set(existingRules.map((r) => r.text.toLowerCase()));
+  const next = [...existingRules];
+  for (const seg of segments) {
+    if (seg.stance === 'keep' || seg.stance === 'avoid') {
+      const clean = seg.text.trim();
+      if (clean.length >= 6 && !seen.has(clean.toLowerCase())) {
+        seen.add(clean.toLowerCase());
+        next.push({
+          id: `rule_${Math.random().toString(36).slice(2, 9)}`,
+          stance: seg.stance,
+          dimensions: seg.dimensions || ['mood'],
+          text: clean,
+          itemId: seg.itemId || null
+        });
+      }
+    }
+  }
+  return next;
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type,X-Filename,X-Title'
+      });
+      res.end();
+      return;
+    }
+
+    const url = new URL(req.url, `http://localhost:${PORT}`);
+    const p = url.pathname;
+
+    // GET /api/boards
+    if (req.method === 'GET' && p === '/api/boards') {
+      const boards = await listBoards();
+      return sendJson(res, 200, { boards });
+    }
+
+    // POST /api/boards
+    if (req.method === 'POST' && p === '/api/boards') {
+      const body = await readJsonBody(req);
+      const id = `board_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const board = {
+        id,
+        title: (body.title || 'Untitled Moodboard').trim(),
+        description: body.description || '',
+        items: [],
+        critiques: [],
+        rules: [],
+        swatches: [],
+        lastExportPath: null,
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      };
+      await writeBoard(board);
+      return sendJson(res, 201, { board });
+    }
+
+    // Match /api/boards/:id/...
+    const m = p.match(/^\/api\/boards\/([a-zA-Z0-9_-]+)(\/.*)?$/);
+    if (m) {
+      const id = m[1];
+      const sub = m[2] || '';
+
+      // GET /api/boards/:id/media/:filename
+      const mediaMatch = sub.match(/^\/media\/([^/]+)$/);
+      if (req.method === 'GET' && mediaMatch) {
+        const fname = path.basename(decodeURIComponent(mediaMatch[1]));
+        const full = path.join(boardDir(id), 'media', fname);
+        return serveFileWithRanges(req, res, full);
+      }
+
+      if (req.method === 'GET' && sub === '') {
+        const board = await readBoard(id);
+        return sendJson(res, 200, { board });
+      }
+
+      if (req.method === 'PUT' && sub === '') {
+        const existing = await readBoard(id);
+        const body = await readJsonBody(req);
+        const updated = {
+          ...existing,
+          ...body,
+          id: existing.id,
+          createdAt: existing.createdAt
+        };
+        await writeBoard(updated);
+        return sendJson(res, 200, { board: updated });
+      }
+
+      if (req.method === 'DELETE' && sub === '') {
+        await fs.rm(boardDir(id), { recursive: true, force: true });
+        return sendJson(res, 200, { ok: true });
+      }
+
+      // POST /api/boards/:id/demo — populate sample multi-modal references
+      if (req.method === 'POST' && sub === '/demo') {
+        const board = await readBoard(id);
+        const mediaDir = path.join(boardDir(id), 'media');
+        const demoItems = await generateDemoAssets(mediaDir);
+        board.items = [...(board.items || []), ...demoItems];
+        await writeBoard(board);
+        return sendJson(res, 200, { board, added: demoItems });
+      }
+
+      // POST /api/boards/:id/assets — raw binary upload with X-Filename header
+      if (req.method === 'POST' && sub === '/assets') {
+        const board = await readBoard(id);
+        const rawName = decodeURIComponent(req.headers['x-filename'] || 'upload.png');
+        const contentType = req.headers['content-type'] || 'application/octet-stream';
+        const ext = path.extname(rawName) || (contentType.includes('mp4') ? '.mp4' : contentType.includes('webm') ? '.webm' : contentType.includes('mpeg') ? '.mp3' : contentType.includes('wav') ? '.wav' : '.png');
+        const safeBase = path.basename(rawName, path.extname(rawName)).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 40) || 'asset';
+        const uniqueName = `${safeBase}-${Date.now().toString(36)}${ext.toLowerCase()}`;
+        const mediaDir = path.join(boardDir(id), 'media');
+        await fs.mkdir(mediaDir, { recursive: true });
+        const fullPath = path.join(mediaDir, uniqueName);
+        const buf = await readBodyBuffer(req);
+        await fs.writeFile(fullPath, buf);
+
+        const kind = detectKind(uniqueName, contentType);
+        const meta = await probeMedia(fullPath);
+        let poster = null;
+        let waveform = null;
+
+        if (kind === 'video') {
+          const posterName = `${safeBase}-${Date.now().toString(36)}-poster.png`;
+          const ok = await extractVideoPoster(fullPath, path.join(mediaDir, posterName));
+          if (ok) poster = posterName;
+        } else if (kind === 'audio') {
+          waveform = await extractAudioWaveform(fullPath, 44);
+        }
+
+        const item = {
+          id: `item_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          title: decodeURIComponent(req.headers['x-title'] || '') || path.basename(rawName, path.extname(rawName)),
+          kind,
+          filename: uniqueName,
+          poster,
+          waveform,
+          duration: meta.duration,
+          width: meta.width,
+          height: meta.height,
+          palette: [],
+          createdAt: Date.now()
+        };
+
+        board.items = [...(board.items || []), item];
+        await writeBoard(board);
+        return sendJson(res, 201, { item, board });
+      }
+
+      // POST /api/boards/:id/assets-url — fetch remote media URL directly into board
+      if (req.method === 'POST' && sub === '/assets-url') {
+        const board = await readBoard(id);
+        const body = await readJsonBody(req);
+        const targetUrl = (body.url || '').trim();
+        if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
+          return sendJson(res, 400, { error: 'Provide an http(s) URL' });
+        }
+        const resp = await fetch(targetUrl);
+        if (!resp.ok) return sendJson(res, 400, { error: `Fetch failed (${resp.status})` });
+        const contentType = resp.headers.get('content-type') || 'application/octet-stream';
+        const urlPath = new URL(targetUrl).pathname;
+        let ext = path.extname(urlPath).split('?')[0].toLowerCase();
+        if (!ext || ext.length > 5) {
+          if (contentType.includes('png')) ext = '.png';
+          else if (contentType.includes('webp')) ext = '.webp';
+          else if (contentType.includes('gif')) ext = '.gif';
+          else if (contentType.includes('mp4')) ext = '.mp4';
+          else if (contentType.includes('webm')) ext = '.webm';
+          else if (contentType.includes('mpeg')) ext = '.mp3';
+          else if (contentType.includes('wav')) ext = '.wav';
+          else ext = '.jpg';
+        }
+        const safeBase = (path.basename(urlPath, path.extname(urlPath)) || 'clipped').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 36);
+        const uniqueName = `${safeBase}-${Date.now().toString(36)}${ext}`;
+        const mediaDir = path.join(boardDir(id), 'media');
+        await fs.mkdir(mediaDir, { recursive: true });
+        const fullPath = path.join(mediaDir, uniqueName);
+        const ab = await resp.arrayBuffer();
+        await fs.writeFile(fullPath, Buffer.from(ab));
+
+        const kind = detectKind(uniqueName, contentType);
+        const meta = await probeMedia(fullPath);
+        let poster = null;
+        let waveform = null;
+        if (kind === 'video') {
+          const posterName = `${safeBase}-${Date.now().toString(36)}-poster.png`;
+          const ok = await extractVideoPoster(fullPath, path.join(mediaDir, posterName));
+          if (ok) poster = posterName;
+        } else if (kind === 'audio') {
+          waveform = await extractAudioWaveform(fullPath, 44);
+        }
+
+        const item = {
+          id: `item_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          title: body.title || safeBase.replace(/-/g, ' '),
+          kind,
+          filename: uniqueName,
+          sourceUrl: targetUrl,
+          poster,
+          waveform,
+          duration: meta.duration,
+          width: meta.width,
+          height: meta.height,
+          palette: [],
+          createdAt: Date.now()
+        };
+        board.items = [...(board.items || []), item];
+        await writeBoard(board);
+        return sendJson(res, 201, { item, board });
+      }
+
+      // POST /api/boards/:id/critiques — transcribe voice critique + bind timeline
+      if (req.method === 'POST' && sub === '/critiques') {
+        const board = await readBoard(id);
+        const body = await readJsonBody(req);
+        const mediaDir = path.join(boardDir(id), 'media');
+        await fs.mkdir(mediaDir, { recursive: true });
+
+        let rawSegments = [];
+        if (body.audioBase64) {
+          const commaIdx = body.audioBase64.indexOf(',');
+          const b64 = commaIdx >= 0 ? body.audioBase64.slice(commaIdx + 1) : body.audioBase64;
+          const ext = body.mimeType?.includes('mp4') ? '.mp4' : body.mimeType?.includes('ogg') ? '.ogg' : '.webm';
+          const audioFile = path.join(mediaDir, `critique-raw-${Date.now()}${ext}`);
+          await fs.writeFile(audioFile, Buffer.from(b64, 'base64'));
+          try {
+            rawSegments = await transcribeAudio(audioFile, mediaDir);
+          } finally {
+            await fs.rm(audioFile, { force: true }).catch(() => {});
+          }
+        } else if (body.text) {
+          // Typed / quick follow-up critique note fallback
+          const parts = String(body.text)
+            .split(/(?<=[.!?])\s+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          rawSegments = parts.map((text, idx) => ({
+            startMs: idx * 2500,
+            endMs: (idx + 1) * 2500,
+            text
+          }));
+        }
+
+        const bound = bindTimelineToSegments(rawSegments, body.timeline || []);
+
+        // Extract keyframes immediately for any bound video moments so UI & contact sheet can render them
+        const itemMap = new Map((board.items || []).map((it) => [it.id, it]));
+        for (const seg of bound) {
+          const item = seg.itemId ? itemMap.get(seg.itemId) : null;
+          if (item && item.kind === 'video' && typeof seg.mediaTime === 'number') {
+            const kfName = `kf-${seg.id}.png`;
+            const ok = await extractVideoFrame(
+              path.join(mediaDir, item.filename),
+              seg.mediaTime,
+              path.join(mediaDir, kfName)
+            );
+            if (ok) seg.keyframeFile = kfName;
+          }
+        }
+
+        const critique = {
+          id: `crit_${Date.now().toString(36)}`,
+          title: body.title || `Critique #${(board.critiques || []).length + 1}`,
+          createdAt: Date.now(),
+          durationMs: body.durationMs || 0,
+          segments: bound
+        };
+
+        board.critiques = [...(board.critiques || []), critique];
+        board.rules = mergeRulesFromSegments(board.rules || [], bound);
+
+        await writeBoard(board);
+        return sendJson(res, 201, { critique, board });
+      }
+
+      // POST /api/boards/:id/export — export to ~/moodboards/<slug>/
+      if (req.method === 'POST' && sub === '/export') {
+        const board = await readBoard(id);
+        const body = await readJsonBody(req);
+        if (body.board) {
+          Object.assign(board, {
+            title: body.board.title ?? board.title,
+            description: body.board.description ?? board.description,
+            items: body.board.items ?? board.items,
+            critiques: body.board.critiques ?? board.critiques,
+            rules: body.board.rules ?? board.rules,
+            swatches: body.board.swatches ?? board.swatches
+          });
+        }
+        const mediaDir = path.join(boardDir(id), 'media');
+        const result = await exportBoardToLocalFolder({
+          board,
+          workspaceMediaDir: mediaDir,
+          contactSheetBase64: body.contactSheetBase64 || null
+        });
+        board.lastExportPath = result.exportPath;
+        await writeBoard(board);
+        return sendJson(res, 200, { ...result, board });
+      }
+
+      return sendJson(res, 404, { error: 'Unknown board endpoint' });
+    }
+
+    // Static frontend from dist/
+    if (fsSync.existsSync(DIST_DIR)) {
+      let target = path.join(DIST_DIR, p === '/' ? 'index.html' : p);
+      if (!fsSync.existsSync(target) || fsSync.statSync(target).isDirectory()) {
+        target = path.join(DIST_DIR, 'index.html');
+      }
+      return serveFileWithRanges(req, res, target);
+    }
+
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('Critr API running. Build frontend with npm run build.');
+  } catch (err) {
+    console.error('[server error]', err);
+    sendJson(res, 500, { error: err?.message || 'Internal server error' });
+  }
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`Critr listening at http://localhost:${PORT}`);
+});
