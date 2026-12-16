@@ -72,6 +72,7 @@ export default function CritiquePanel({
 
               {(crit.segments || []).map((seg) => {
                 const refItem = seg.itemId ? itemById.get(seg.itemId) : null;
+                const hasMediaTime = typeof seg.mediaTime === 'number';
                 return (
                   <div
                     key={seg.id}
@@ -104,21 +105,13 @@ export default function CritiquePanel({
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <span
-                          style={{
-                            color: 'var(--studio-muted)',
-                            maxWidth: 130,
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap'
-                          }}
-                        >
-                          {refItem ? refItem.title : 'Board'}
-                          {seg.box ? ' · Crop' : ''}
-                          {typeof seg.mediaTime === 'number'
-                            ? ` · @${seg.mediaTime.toFixed(1)}s`
-                            : ''}
-                        </span>
+                        {(seg.box || hasMediaTime) && (
+                          <span style={{ color: 'var(--studio-muted)', whiteSpace: 'nowrap' }}>
+                            {seg.box && 'Crop'}
+                            {seg.box && hasMediaTime && ' · '}
+                            {hasMediaTime && `@${seg.mediaTime.toFixed(1)}s`}
+                          </span>
+                        )}
                         <button
                           className="btn btn-ghost btn-sm icon-btn"
                           style={{ width: 22, height: 22, padding: 0 }}
