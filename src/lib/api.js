@@ -29,12 +29,12 @@ export async function getBoard(id) {
   return handle(await fetch(`/api/boards/${encodeURIComponent(id)}`));
 }
 
-export async function saveBoard(board) {
+export async function saveBoardEdits(boardId, edits) {
   return handle(
-    await fetch(`/api/boards/${encodeURIComponent(board.id)}`, {
-      method: 'PUT',
+    await fetch(`/api/boards/${encodeURIComponent(boardId)}`, {
+      method: 'PATCH',
       headers: JSON_HEADERS,
-      body: JSON.stringify(board)
+      body: JSON.stringify({ edits })
     })
   );
 }

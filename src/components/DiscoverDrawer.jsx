@@ -142,7 +142,7 @@ export default function DiscoverDrawer({
         swatches: cand.swatches || []
       });
       setPinnedIds((prev) => new Set(prev).add(cand.id));
-      onPinnedItem(res.board);
+      onPinnedItem(board.id, res.item);
       showToast(`Pinned from ${cand.sourceName || 'Discover'}`);
     } catch (err) {
       showToast(`Could not pin: ${err.message}`);
