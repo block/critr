@@ -69,7 +69,11 @@ export async function exportBoardToLocalFolder({
     } else if (typeof seg.mediaTime === 'number' && item.kind === 'video') {
       calloutIndex += 1;
       const frameName = `keyframe-${String(calloutIndex).padStart(2, '0')}-${slugify(item.title)}-${seg.mediaTime.toFixed(1)}s.png`;
-      const ok = await extractVideoFrame(srcPath, seg.mediaTime, path.join(refsDir, frameName));
+      const framePath = path.join(refsDir, frameName);
+      const copied = seg.keyframeFile && await fs.copyFile(
+        path.join(workspaceMediaDir, path.basename(seg.keyframeFile)), framePath
+      ).then(() => true, () => false);
+      const ok = copied || await extractVideoFrame(srcPath, seg.mediaTime, framePath);
       if (ok) segmentArtifacts.set(seg.id, `refs/${frameName}`);
     }
   }
