@@ -27,6 +27,7 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [hoveredNoteItemId, setHoveredNoteItemId] = useState(null);
   const [focusedItemId, setFocusedItemId] = useState(null);
   const [liveBoxes, setLiveBoxes] = useState({});
   const [draggingFiles, setDraggingFiles] = useState(false);
@@ -447,6 +448,7 @@ export default function App() {
 
   const handleDeleteSegment = (critId, segId) => {
     if (!board) return;
+    setHoveredNoteItemId(null);
     const next = {
       ...board,
       critiques: board.critiques.map((c) =>
@@ -507,7 +509,7 @@ export default function App() {
           <div className="workspace-shell">
             <PinUpWall
               board={board}
-              focusedItemId={focusedItemId}
+              focusedItemId={isRecording ? focusedItemId : hoveredNoteItemId ?? focusedItemId}
               liveBoxes={liveBoxes}
               isRecording={isRecording}
               drawerOpen={drawerOpen || discoverOpen}
@@ -526,6 +528,7 @@ export default function App() {
               <CritiquePanel
                 board={board}
                 onClose={() => setDrawerOpen(false)}
+                onHoverItemId={setHoveredNoteItemId}
                 onFocusItemId={(id) => setFocusedItemId(id)}
                 onUpdateSegment={handleUpdateSegment}
                 onDeleteSegment={handleDeleteSegment}

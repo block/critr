@@ -26,11 +26,11 @@ On macOS with Homebrew:
 ```bash
 brew install ffmpeg whisper-cpp
 mkdir -p ~/.critr/models
-curl -L -o ~/.critr/models/ggml-tiny.en.bin \
-  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin
+curl -L -o ~/.critr/models/ggml-base.en.bin \
+  https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
 ```
 
-> You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
+> Existing `ggml-tiny.en.bin` installations still work. Critr prefers `ggml-base.en.bin` when both are available. You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
 >
 > **Find More** works out of the box with no API keys. Optionally set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to use an LLM for search-angle synthesis, or `ARENA_ACCESS_TOKEN` to include Are.na v3 results.
 
