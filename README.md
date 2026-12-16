@@ -8,7 +8,8 @@
 
 1. **Pin-Up Wall** — Drop images, short videos, GIFs, or audio clips onto a board (or paste with `⌘V` / clip from a URL). Color palettes are automatically extracted from each visual reference.
 2. **Voice Critique + Attention Binding** — Hit **Record Critique** and talk naturally while hovering cards, dragging highlight boxes around specific details, scrubbing video moments, or triggering audio clips. Local Whisper transcribes your speech and automatically binds each remark to the exact reference, cropped detail, or video timestamp you were interacting with.
-3. **Export Direction Pack** — One click writes a self-contained folder to `~/moodboards/<board-slug>/` containing:
+3. **Find More** — Synthesize combined search angles from your praised notes and board palette, pull fresh curated visual references (Cosmos, Openverse CC, Wikimedia Archive, plus optional Are.na v3), rank them by perceptual palette harmony and concept match, and **`+ Pin`** or **`× Pass`** hits straight onto your wall.
+4. **Export Direction Pack** — One click writes a self-contained folder to `~/moodboards/<board-slug>/` containing:
    - `DIRECTION.md` — Structured Keep / Avoid guardrails, extracted swatches, per-reference notes, and raw transcripts
    - `tokens.json` — Machine-readable swatches, audio references, principles, and callout coordinates
    - `contact-sheet.png` — Numbered visual overview of references, crops, and video keyframes
@@ -30,6 +31,8 @@ curl -L -o ~/.critr/models/ggml-tiny.en.bin \
 ```
 
 > You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
+>
+> **Find More** works out of the box with no API keys. Optionally set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to use an LLM for search-angle synthesis, or `ARENA_ACCESS_TOKEN` to include Are.na v3 results.
 
 ## Getting Started
 
