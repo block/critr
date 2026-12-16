@@ -35,18 +35,15 @@ export default function App() {
   const [toast, setToast] = useState('');
 
   // Voice critique recording state
-  const [isRecording, setIsRecording] = useState(false);
+  const [recording, setRecording] = useState(null);
+  const isRecording = Boolean(recording);
   const [isTranscribing, setIsTranscribing] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [micLevel, setMicLevel] = useState(0);
 
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
-  const streamRef = useRef(null);
+  const startingRecording = useRef(false);
   const recStartRef = useRef(0);
   const timelineRef = useRef([]);
-  const timerRef = useRef(null);
-  const analyserRafRef = useRef(null);
   const saveTimerRef = useRef(null);
 
   const showToast = useCallback((msg) => {
@@ -281,10 +278,12 @@ export default function App() {
 
   // Start / Stop Voice Critique Recording
   const startRecording = async () => {
-    if (!board || isRecording || isTranscribing) return;
+    if (!board || isRecording || isTranscribing || startingRecording.current) return;
+    startingRecording.current = true;
+    let stream;
+    let audioCtx;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
@@ -296,41 +295,29 @@ export default function App() {
       chunksRef.current = [];
       timelineRef.current = [];
       recStartRef.current = Date.now();
-      setElapsedSec(0);
 
       if (focusedItemId) {
         timelineRef.current.push({ t: 0, type: 'focus', itemId: focusedItemId });
       }
 
       const AC = window.AudioContext || window.webkitAudioContext;
-      const audioCtx = new AC();
+      audioCtx = new AC();
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 256;
       source.connect(analyser);
-      const dataArr = new Uint8Array(analyser.frequencyBinCount);
-      const tickMeter = () => {
-        analyser.getByteFrequencyData(dataArr);
-        const avg = dataArr.reduce((a, b) => a + b, 0) / dataArr.length;
-        setMicLevel(Math.min(1, avg / 90));
-        analyserRafRef.current = requestAnimationFrame(tickMeter);
-      };
-      tickMeter();
-
       recorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
       };
 
       recorder.onstop = async () => {
-        cancelAnimationFrame(analyserRafRef.current);
-        clearInterval(timerRef.current);
+        recorderRef.current = null;
         audioCtx.close().catch(() => {});
         stream.getTracks().forEach((t) => t.stop());
 
         const durationMs = Date.now() - recStartRef.current;
         recStartRef.current = 0;
-        setIsRecording(false);
-        setMicLevel(0);
+        setRecording(null);
 
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         if (blob.size < 200) {
@@ -386,12 +373,15 @@ export default function App() {
       };
 
       recorder.start(250);
-      setIsRecording(true);
-      timerRef.current = setInterval(() => {
-        setElapsedSec(Math.floor((Date.now() - recStartRef.current) / 1000));
-      }, 250);
+      setRecording({ analyser, startedAt: recStartRef.current });
     } catch (err) {
+      recorderRef.current = null;
+      recStartRef.current = 0;
+      audioCtx?.close().catch(() => {});
+      stream?.getTracks().forEach((track) => track.stop());
       showToast(`Mic permission needed (${err.message}) — or use the note icon below.`);
+    } finally {
+      startingRecording.current = false;
     }
   };
 
@@ -550,10 +540,8 @@ export default function App() {
             )}
 
             <CritiqueBar
-              isRecording={isRecording}
+              recording={recording}
               isTranscribing={isTranscribing}
-              elapsedSec={elapsedSec}
-              micLevel={micLevel}
               focusedItem={focusedItem}
               loadingDemo={loadingDemo}
               onStartRecord={startRecording}

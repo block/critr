@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Upload,
   Sparkles,
@@ -439,8 +439,18 @@ export default function PinUpWall({
   loadingDemo
 }) {
   const emptyFileInputRef = useRef(null);
-  const allSegments = (board?.critiques || []).flatMap((c) => c.segments || []);
-  const notesFor = (itemId) => allSegments.filter((s) => s.itemId === itemId);
+  const notesByItem = useMemo(() => {
+    const notes = new Map();
+    for (const critique of board?.critiques || []) {
+      for (const segment of critique.segments || []) {
+        if (!segment.itemId) continue;
+        const itemNotes = notes.get(segment.itemId);
+        if (itemNotes) itemNotes.push(segment);
+        else notes.set(segment.itemId, [segment]);
+      }
+    }
+    return notes;
+  }, [board?.critiques]);
   const count = board?.items?.length || 0;
 
   return (
@@ -507,7 +517,7 @@ export default function PinUpWall({
       ) : (
         <div className="masonry-grid">
           {board.items.map((item, idx) => {
-            const notes = notesFor(item.id);
+            const notes = notesByItem.get(item.id) || [];
             const focused = focusedItemId === item.id;
             if (item.kind === 'audio') {
               return (
