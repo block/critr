@@ -6,6 +6,7 @@ import TopBar from './components/TopBar.jsx';
 import PinUpWall from './components/PinUpWall.jsx';
 import CritiqueBar from './components/CritiqueBar.jsx';
 import CritiquePanel from './components/CritiquePanel.jsx';
+import DiscoverDrawer from './components/DiscoverDrawer.jsx';
 import ExportModal from './components/ExportModal.jsx';
 
 function dedupeSwatches(list = [], limit = 12) {
@@ -24,6 +25,7 @@ export default function App() {
   const [boards, setBoards] = useState([]);
   const [board, setBoard] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [discoverOpen, setDiscoverOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [focusedItemId, setFocusedItemId] = useState(null);
   const [liveBoxes, setLiveBoxes] = useState({});
@@ -371,6 +373,7 @@ export default function App() {
 
           setBoard(updatedBoard);
           setLiveBoxes({});
+          setDiscoverOpen(false);
           setDrawerOpen(true);
           const n = res.critique.segments.length;
           showToast(`Bound ${n} voice ${n === 1 ? 'note' : 'notes'} to board`);
@@ -479,7 +482,15 @@ export default function App() {
         boards={boards}
         board={board}
         drawerOpen={drawerOpen}
-        onToggleDrawer={() => setDrawerOpen((v) => !v)}
+        discoverOpen={discoverOpen}
+        onToggleDrawer={() => {
+          setDiscoverOpen(false);
+          setDrawerOpen((v) => !v);
+        }}
+        onToggleDiscover={() => {
+          setDrawerOpen(false);
+          setDiscoverOpen((v) => !v);
+        }}
         onSelectBoard={handleSelectBoard}
         onCreateBoard={handleCreateBoard}
         isRecording={isRecording}
@@ -499,7 +510,7 @@ export default function App() {
               focusedItemId={focusedItemId}
               liveBoxes={liveBoxes}
               isRecording={isRecording}
-              drawerOpen={drawerOpen}
+              drawerOpen={drawerOpen || discoverOpen}
               onRenameBoard={(title) => board && persistBoard({ ...board, title })}
               onUploadFiles={handleUploadFiles}
               onLoadDemo={handleLoadDemo}
@@ -519,6 +530,19 @@ export default function App() {
                 onUpdateSegment={handleUpdateSegment}
                 onDeleteSegment={handleDeleteSegment}
                 onOpenExport={() => setExportOpen(true)}
+                onOpenDiscover={() => {
+                  setDrawerOpen(false);
+                  setDiscoverOpen(true);
+                }}
+              />
+            )}
+
+            {discoverOpen && (
+              <DiscoverDrawer
+                board={board}
+                onClose={() => setDiscoverOpen(false)}
+                onPinnedItem={(updatedBoard) => setBoard(updatedBoard)}
+                showToast={showToast}
               />
             )}
 

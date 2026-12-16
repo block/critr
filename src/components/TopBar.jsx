@@ -7,14 +7,17 @@ import {
   MessageSquare,
   ChevronDown,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Compass
 } from 'lucide-react';
 
 export default function TopBar({
   boards,
   board,
   drawerOpen,
+  discoverOpen,
   onToggleDrawer,
+  onToggleDiscover,
   onSelectBoard,
   onCreateBoard,
   isRecording,
@@ -158,6 +161,16 @@ export default function TopBar({
             </div>
           )}
         </div>
+
+        <button
+          className={`btn btn-sm ${discoverOpen ? 'btn-primary' : 'btn-ghost'}`}
+          disabled={!board}
+          onClick={onToggleDiscover}
+          title="Pull fresh visual references matching your combined direction"
+        >
+          <Compass size={13} />
+          <span>Find More</span>
+        </button>
 
         <button
           className={`btn btn-sm ${drawerOpen ? 'btn-primary' : 'btn-ghost'}`}

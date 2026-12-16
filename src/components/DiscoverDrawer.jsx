@@ -1,0 +1,485 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  X,
+  RefreshCw,
+  Plus,
+  Check,
+  ArrowRight,
+  ExternalLink,
+  SlidersHorizontal,
+  Sparkles,
+  RotateCcw,
+  Film
+} from 'lucide-react';
+import * as api from '../lib/api.js';
+
+const SOURCE_PRESETS = [
+  { id: 'auto', label: 'Auto' },
+  { id: 'ui', label: 'UI' },
+  { id: 'editorial', label: 'Editorial' },
+  { id: 'openverse', label: 'Openverse' }
+];
+
+export default function DiscoverDrawer({
+  board,
+  onClose,
+  onPinnedItem,
+  showToast
+}) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const [candidates, setCandidates] = useState([]);
+  const [angles, setAngles] = useState([]);
+  const [anglesOpen, setAnglesOpen] = useState(false);
+  const [anglesEdited, setAnglesEdited] = useState(false);
+  const [sourcePreset, setSourcePreset] = useState('auto');
+  const [extraPrompt, setExtraPrompt] = useState('');
+  const [pinningIds, setPinningIds] = useState(() => new Set());
+  const [pinnedIds, setPinnedIds] = useState(() => new Set());
+
+  const seenUrlsRef = useRef(new Set());
+  const passedNotesRef = useRef([]);
+  const lastBoardIdRef = useRef(null);
+
+  const runDiscover = useCallback(
+    async ({
+      preset = sourcePreset,
+      steer = extraPrompt,
+      customAngles = null,
+      freshBatch = false
+    } = {}) => {
+      if (!board?.id) return;
+      setLoading(true);
+      setError('');
+      try {
+        const excludeUrls = freshBatch ? Array.from(seenUrlsRef.current) : [];
+        const data = await api.discoverBoardReferences(board.id, {
+          sourcePreset: preset,
+          extraPrompt: steer.trim(),
+          customAngles,
+          excludeUrls,
+          passedNotes: passedNotesRef.current.slice(-8),
+          limit: 12
+        });
+        setResult(data);
+        setAngles(data.angles || []);
+        setCandidates(data.candidates || []);
+        for (const c of data.candidates || []) {
+          if (c.image) seenUrlsRef.current.add(c.image);
+          if (c.sourceUrl) seenUrlsRef.current.add(c.sourceUrl);
+        }
+      } catch (err) {
+        setError(err.message || 'Discovery failed');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [board?.id, sourcePreset, extraPrompt]
+  );
+
+  // Auto-run when opened or when active board changes
+  useEffect(() => {
+    if (!board?.id) return;
+    if (lastBoardIdRef.current !== board.id) {
+      lastBoardIdRef.current = board.id;
+      seenUrlsRef.current = new Set();
+      passedNotesRef.current = [];
+      setPinnedIds(new Set());
+      setAnglesEdited(false);
+      setExtraPrompt('');
+      setSourcePreset('auto');
+      runDiscover({ preset: 'auto', steer: '', customAngles: null, freshBatch: false });
+    }
+  }, [board?.id, runDiscover]);
+
+  const handleSteerSubmit = (e) => {
+    e.preventDefault();
+    setAnglesEdited(false);
+    runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
+  };
+
+  const handlePresetChange = (presetId) => {
+    setSourcePreset(presetId);
+    runDiscover({
+      preset: presetId,
+      steer: extraPrompt,
+      customAngles: anglesEdited ? angles : null,
+      freshBatch: false
+    });
+  };
+
+  const handleAngleChange = (idx, nextQuery) => {
+    setAnglesEdited(true);
+    setAngles((prev) =>
+      prev.map((a, i) => (i === idx ? { ...a, query: nextQuery } : a))
+    );
+  };
+
+  const handleApplyAngles = (e) => {
+    e.preventDefault();
+    runDiscover({
+      preset: sourcePreset,
+      steer: extraPrompt,
+      customAngles: angles,
+      freshBatch: false
+    });
+  };
+
+  const handleResetAngles = () => {
+    setAnglesEdited(false);
+    runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
+  };
+
+  const handlePin = async (cand) => {
+    if (!board?.id || pinningIds.has(cand.id) || pinnedIds.has(cand.id)) return;
+    setPinningIds((prev) => new Set(prev).add(cand.id));
+    try {
+      const targetUrl = cand.mediaUrl || cand.image;
+      const res = await api.importAssetUrl(board.id, targetUrl, cand.title || 'Discovered ref', {
+        fallbackUrl: cand.thumbnail || cand.image,
+        sourcePageUrl: cand.sourceUrl,
+        swatches: cand.swatches || []
+      });
+      setPinnedIds((prev) => new Set(prev).add(cand.id));
+      onPinnedItem(res.board);
+      showToast(`Pinned from ${cand.sourceName || 'Discover'}`);
+    } catch (err) {
+      showToast(`Could not pin: ${err.message}`);
+    } finally {
+      setPinningIds((prev) => {
+        const next = new Set(prev);
+        next.delete(cand.id);
+        return next;
+      });
+    }
+  };
+
+  const handlePass = (cand) => {
+    if (cand.image) seenUrlsRef.current.add(cand.image);
+    if (cand.sourceUrl) seenUrlsRef.current.add(cand.sourceUrl);
+    if (cand.matchedConcepts?.length) {
+      passedNotesRef.current.push(cand.matchedConcepts[0]);
+    }
+    setCandidates((prev) => prev.filter((c) => c.id !== cand.id));
+  };
+
+  const critiqueCount = (board?.critiques || []).reduce(
+    (sum, c) => sum + (c.segments?.length || 0),
+    0
+  );
+
+  return (
+    <aside className="discover-drawer" aria-label="Find more visual references">
+      <div className="drawer-head">
+        <div className="discover-head-title">
+          <h3>Find More</h3>
+          {result && !loading && (
+            <span className="discover-count-pill">
+              {candidates.length} {candidates.length === 1 ? 'hit' : 'hits'}
+            </span>
+          )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            type="button"
+            className="circle-btn circle-btn-sm"
+            disabled={loading}
+            onClick={() =>
+              runDiscover({
+                preset: sourcePreset,
+                steer: extraPrompt,
+                customAngles: anglesEdited ? angles : null,
+                freshBatch: true
+              })
+            }
+            title="Pull a fresh batch"
+            aria-label="Pull a fresh batch"
+          >
+            <RefreshCw size={13} className={loading ? 'spin-icon' : ''} />
+          </button>
+          <button
+            type="button"
+            className="circle-btn circle-btn-sm"
+            onClick={onClose}
+            aria-label="Close Find More"
+          >
+            <X size={14} strokeWidth={1.6} />
+          </button>
+        </div>
+      </div>
+
+      {/* Natural steering bar */}
+      <form className="discover-steer-form" onSubmit={handleSteerSubmit}>
+        <Sparkles size={13} color="var(--studio-accent)" style={{ flexShrink: 0 }} />
+        <input
+          className="discover-steer-input"
+          value={extraPrompt}
+          onChange={(e) => setExtraPrompt(e.target.value)}
+          placeholder="Steer the vibe… e.g. warmer grain, tactile dial"
+        />
+        <button
+          type="submit"
+          className="circle-btn circle-btn-dark circle-btn-sm"
+          disabled={loading}
+          aria-label="Search with steering"
+        >
+          <ArrowRight size={13} />
+        </button>
+      </form>
+
+      {/* Curated source preset pills + angle editor toggle */}
+      <div className="discover-toolbar">
+        <div className="discover-presets" role="tablist" aria-label="Reference source">
+          {SOURCE_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="tab"
+              aria-selected={sourcePreset === p.id}
+              className={`discover-preset-pill ${sourcePreset === p.id ? 'active' : ''}`}
+              disabled={loading}
+              onClick={() => handlePresetChange(p.id)}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className={`discover-angles-toggle ${anglesOpen ? 'active' : ''}`}
+          onClick={() => setAnglesOpen((v) => !v)}
+          title="View or edit synthesized search angles"
+        >
+          <SlidersHorizontal size={12} />
+          <span>Angles</span>
+        </button>
+      </div>
+
+      {/* Combined board direction summary (swatches + synthesized angles preview) */}
+      {result && (
+        <div className="discover-context-strip">
+          {result.boardSwatches?.length > 0 && (
+            <div className="discover-board-swatches" title="Ranking against your board palette">
+              {result.boardSwatches.slice(0, 5).map((hex) => (
+                <span
+                  key={hex}
+                  className="discover-swatch-dot"
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+            </div>
+          )}
+          <span className="discover-context-text">
+            {critiqueCount > 0
+              ? `Combined from ${critiqueCount} critique ${critiqueCount === 1 ? 'note' : 'notes'} & palette`
+              : `From "${board.title || 'board'}" & palette`}
+          </span>
+        </div>
+      )}
+
+      {/* Editable synthesized search angles */}
+      {anglesOpen && angles.length > 0 && (
+        <form className="discover-angles-box" onSubmit={handleApplyAngles}>
+          <div className="discover-angles-head">
+            <span>Synthesized Search Angles</span>
+            {anglesEdited && (
+              <button
+                type="button"
+                className="discover-link-btn"
+                onClick={handleResetAngles}
+              >
+                <RotateCcw size={11} />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+          {angles.map((a, idx) => (
+            <div key={a.id || idx} className="discover-angle-row">
+              <span className="discover-angle-label">{a.label}</span>
+              <input
+                className="discover-angle-input"
+                value={a.query}
+                onChange={(e) => handleAngleChange(idx, e.target.value)}
+              />
+            </div>
+          ))}
+          <button
+            type="submit"
+            className="btn btn-primary btn-sm"
+            disabled={loading}
+            style={{ alignSelf: 'flex-end', marginTop: 4 }}
+          >
+            <span>Re-run angles</span>
+          </button>
+        </form>
+      )}
+
+      {/* Error state */}
+      {error && (
+        <div className="discover-empty">
+          <p style={{ margin: 0, color: 'var(--studio-avoid)' }}>{error}</p>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => runDiscover({ freshBatch: false })}
+          >
+            Try again
+          </button>
+        </div>
+      )}
+
+      {/* Loading skeleton */}
+      {loading && (
+        <div className="discover-loading">
+          <div className="discover-loading-bar">
+            <span className="rec-dot" style={{ background: 'var(--studio-accent)' }} />
+            <span>Synthesizing angles & palette-ranking references…</span>
+          </div>
+          <div className="discover-grid">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="discover-skeleton"
+                style={{ height: i % 2 === 0 ? 156 : 196 }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Results masonry grid */}
+      {!loading && !error && candidates.length > 0 && (
+        <>
+          <div className="discover-grid">
+            {candidates.map((cand) => {
+              const isPinning = pinningIds.has(cand.id);
+              const isPinned = pinnedIds.has(cand.id);
+              return (
+                <article key={cand.id} className={`discover-card ${isPinned ? 'is-pinned' : ''}`}>
+                  <div className="discover-card-media">
+                    <img
+                      src={cand.thumbnail || cand.image}
+                      alt={cand.title || 'Discovered reference'}
+                      loading="lazy"
+                      onError={(e) => {
+                        if (cand.image && e.currentTarget.src !== cand.image) {
+                          e.currentTarget.src = cand.image;
+                        }
+                      }}
+                    />
+
+                    {cand.kind === 'video' && (
+                      <span className="discover-kind-badge">
+                        <Film size={10} />
+                        <span>Motion</span>
+                      </span>
+                    )}
+
+                    <div className="discover-card-overlay">
+                      <button
+                        type="button"
+                        className={`discover-pin-btn ${isPinned ? 'pinned' : ''}`}
+                        disabled={isPinning || isPinned}
+                        onClick={() => handlePin(cand)}
+                      >
+                        {isPinned ? (
+                          <>
+                            <Check size={12} strokeWidth={2.2} />
+                            <span>Pinned</span>
+                          </>
+                        ) : (
+                          <>
+                            <Plus size={12} strokeWidth={2.2} />
+                            <span>{isPinning ? 'Pinning…' : 'Pin'}</span>
+                          </>
+                        )}
+                      </button>
+
+                      {!isPinned && (
+                        <button
+                          type="button"
+                          className="discover-pass-btn"
+                          onClick={() => handlePass(cand)}
+                          title="Pass — steer away from this look"
+                          aria-label="Pass"
+                        >
+                          <X size={12} strokeWidth={2} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="discover-card-meta">
+                    <div className="discover-card-reason" title={cand.title}>
+                      {cand.reason}
+                    </div>
+                    <div className="discover-card-foot">
+                      <div className="discover-card-swatches">
+                        {(cand.swatches || []).slice(0, 3).map((hex) => (
+                          <span
+                            key={hex}
+                            className="discover-mini-dot"
+                            style={{ backgroundColor: hex }}
+                            title={hex}
+                          />
+                        ))}
+                      </div>
+                      <a
+                        className="discover-source-link"
+                        href={cand.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Open on ${cand.sourceName}`}
+                      >
+                        <span>{cand.sourceName}</span>
+                        <ExternalLink size={10} />
+                      </a>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-sm discover-more-btn"
+            onClick={() =>
+              runDiscover({
+                preset: sourcePreset,
+                steer: extraPrompt,
+                customAngles: anglesEdited ? angles : null,
+                freshBatch: true
+              })
+            }
+          >
+            <RefreshCw size={12} />
+            <span>Pull fresh batch</span>
+          </button>
+        </>
+      )}
+
+      {/* Empty state after passing everything or no matches */}
+      {!loading && !error && result && candidates.length === 0 && (
+        <div className="discover-empty">
+          <p style={{ margin: 0 }}>
+            No fresh hits left in this batch. Try pulling another batch or steering with a few keywords above.
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => {
+              seenUrlsRef.current = new Set();
+              runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
+            }}
+          >
+            <RefreshCw size={12} />
+            <span>Refresh ideas</span>
+          </button>
+        </div>
+      )}
+    </aside>
+  );
+}

@@ -65,12 +65,22 @@ export async function uploadAssetFile(boardId, file, title) {
   );
 }
 
-export async function importAssetUrl(boardId, url, title = '') {
+export async function importAssetUrl(boardId, url, title = '', extra = {}) {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/assets-url`, {
       method: 'POST',
       headers: JSON_HEADERS,
-      body: JSON.stringify({ url, title })
+      body: JSON.stringify({ url, title, ...extra })
+    })
+  );
+}
+
+export async function discoverBoardReferences(boardId, payload = {}) {
+  return handle(
+    await fetch(`/api/boards/${encodeURIComponent(boardId)}/discover`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify(payload)
     })
   );
 }
