@@ -363,7 +363,6 @@ function cleanQuery(parts = [], maxWords = 6) {
 
 function buildHeuristicAngles(board, { extraPrompt = '', passedNotes = [] } = {}) {
   const segments = (board.critiques || []).flatMap((c) => c.segments || []);
-  const rules = board.rules || [];
 
   const positiveTexts = [];
   const avoidTexts = [];
@@ -371,12 +370,6 @@ function buildHeuristicAngles(board, { extraPrompt = '', passedNotes = [] } = {}
     const txt = (seg.text || '').trim();
     if (!txt || isMetaToolRemark(txt)) continue;
     if (seg.stance === 'avoid') avoidTexts.push(txt);
-    else positiveTexts.push(txt);
-  }
-  for (const rule of rules) {
-    const txt = (rule.text || '').trim();
-    if (!txt || isMetaToolRemark(txt)) continue;
-    if (rule.stance === 'avoid') avoidTexts.push(txt);
     else positiveTexts.push(txt);
   }
 
