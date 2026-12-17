@@ -821,46 +821,43 @@ async function fetchArenaV3Images(query, maxResults = 10) {
   }
 }
 
-async function fetchForAngle(angle, { mode, sourcePreset }) {
-  const tasks = [];
-
+async function fetchForAngle(angle, { mode, sourcePreset, search }) {
+  const baseQuery = angle.query.trim().replace(/\s+/g, ' ');
+  const scopeQuery = (query) => {
+    if (sourcePreset === 'ui' && !/\b(ui|interface|app|product)\b/i.test(query)) return query + ' ui';
+    if (sourcePreset === 'editorial' && !/\b(editorial|collage|print|poster|art)\b/i.test(query)) {
+      return query + ' editorial';
+    }
+    return query;
+  };
+  let providers;
   if (sourcePreset === 'openverse') {
-    tasks.push(fetchOpenverseImages(angle.query, 12));
-    tasks.push(fetchWikimediaImages(angle.query, 6));
+    providers = [[fetchOpenverseImages, 12], [fetchWikimediaImages, 6]];
   } else if (sourcePreset === 'cosmos') {
-    tasks.push(fetchCosmosElements(angle.query, 16));
+    providers = [[fetchCosmosElements, 16]];
   } else {
-    // 'auto' | 'ui' | 'editorial': Cosmos is primary high-taste lane, blended with Openverse/Are.na
-    const scopedQuery =
-      sourcePreset === 'ui' && !/\b(ui|interface|app|product)\b/i.test(angle.query)
-        ? `${angle.query} ui`
-        : sourcePreset === 'editorial' && !/\b(editorial|collage|print|poster|art)\b/i.test(angle.query)
-        ? `${angle.query} editorial`
-        : angle.query;
-
-    tasks.push(fetchCosmosElements(scopedQuery, 14));
-    if (process.env.ARENA_ACCESS_TOKEN) {
-      tasks.push(fetchArenaV3Images(scopedQuery, 8));
-    }
-    if (mode === 'editorial' || sourcePreset === 'editorial') {
-      tasks.push(fetchOpenverseImages(scopedQuery, 5));
-    }
+    providers = [[fetchCosmosElements, 14]];
+    if (process.env.ARENA_ACCESS_TOKEN) providers.push([fetchArenaV3Images, 8]);
+    if (mode === 'editorial' || sourcePreset === 'editorial') providers.push([fetchOpenverseImages, 5]);
   }
 
-  const batches = await Promise.all(tasks);
-  let hits = batches.flat();
+  const query = scopeQuery(baseQuery);
+  const batches = await Promise.all(providers.map(([provider, count]) => search(provider, query, count)));
+  const hits = batches.flat();
 
-  // Safety fallback: if a specific query came up sparse, broaden to the first 3 words on Cosmos + Openverse
   if (hits.length < 4) {
-    const shorter = angle.query.split(/\s+/).slice(0, 3).join(' ');
-    const fallback = await Promise.all([
-      fetchCosmosElements(shorter, 10),
-      fetchOpenverseImages(shorter, 6)
-    ]);
-    hits = [...hits, ...fallback.flat()];
+    const shorter = scopeQuery(baseQuery.split(' ').slice(0, 3).join(' '));
+    const fallback = sourcePreset === 'openverse' || sourcePreset === 'cosmos'
+      ? providers
+      : [[fetchCosmosElements, 10], [fetchOpenverseImages, 6]];
+    const fresh = fallback.filter(([provider]) =>
+      shorter !== query || !providers.some(([primary]) => primary === provider)
+    );
+    const extra = await Promise.all(fresh.map(([provider, count]) => search(provider, shorter, count)));
+    hits.push(...extra.flat());
   }
 
-  return hits.map((h) => ({ ...h, angleId: angle.id, angleLabel: angle.label }));
+  return hits.map((hit) => ({ ...hit, angleId: angle.id, angleLabel: angle.label }));
 }
 
 // ---------------------------------------------------------------------------
@@ -875,6 +872,7 @@ function extractPaletteFromBuffer(buf) {
         '-loglevel', 'error',
         '-i', 'pipe:0',
         '-vf', 'scale=16:16:flags=area',
+        '-frames:v', '1',
         '-f', 'rawvideo',
         '-pix_fmt', 'rgb24',
         'pipe:1'
@@ -997,41 +995,43 @@ function computePaletteHarmony(candidateHexes, boardHexes) {
   return Math.max(0, Math.min(45, Math.round(48 - avgDist * 0.17)));
 }
 
-function rerankAndSelect(candidates, { boardSwatches, keepConcepts, avoidTerms, limit = 12 }) {
-  const scored = candidates.map((cand) => {
-    let score = 0;
-    const textCorpus = `${cand.title || ''} ${cand.caption || ''}`.toLowerCase();
+function scoreMetadata(cand, keepConcepts, avoidTerms) {
+  let score = 0;
+  const textCorpus = `${cand.title || ''} ${cand.caption || ''}`.toLowerCase();
+  // 2. Source curation & media fidelity (0..22)
+  if (cand.provider === 'cosmos' || cand.provider === 'arena') score += 16;
+  else if (cand.provider === 'openverse') score += 10;
+  else score += 9;
 
-    // 1. Perceptual palette harmony against the board's real swatches (0..45)
+  if (cand.width >= 700 && cand.height >= 500) score += 6;
+  else if (cand.width >= 400) score += 3;
+
+  if (cand.aiGenerated) score -= 12;
+
+  // 3. Caption & concept alignment against praised notes (0..28)
+  const matchedConcepts = [];
+  for (const concept of keepConcepts) {
+    if (concept.length >= 4 && textCorpus.includes(concept.toLowerCase())) {
+      matchedConcepts.push(concept);
+      score += 7;
+      if (matchedConcepts.length >= 4) break;
+    }
+  }
+
+  // 4. Avoid & passed penalty
+  for (const avoid of avoidTerms) {
+    if (avoid.length >= 4 && textCorpus.includes(avoid.toLowerCase())) {
+      score -= 22;
+    }
+  }
+
+  return { score, matchedConcepts };
+}
+
+function rerankAndSelect(candidates, { boardSwatches, limit }) {
+  const scored = candidates.map(({ metadata, ...cand }) => {
     const paletteScore = computePaletteHarmony(cand.swatches, boardSwatches);
-    score += paletteScore;
-
-    // 2. Source curation & media fidelity (0..22)
-    if (cand.provider === 'cosmos' || cand.provider === 'arena') score += 16;
-    else if (cand.provider === 'openverse') score += 10;
-    else score += 9;
-
-    if (cand.width >= 700 && cand.height >= 500) score += 6;
-    else if (cand.width >= 400) score += 3;
-
-    if (cand.aiGenerated) score -= 12;
-
-    // 3. Caption & concept alignment against praised notes (0..28)
-    const matchedConcepts = [];
-    for (const concept of keepConcepts) {
-      if (concept.length >= 4 && textCorpus.includes(concept.toLowerCase())) {
-        matchedConcepts.push(concept);
-        score += 7;
-        if (matchedConcepts.length >= 4) break;
-      }
-    }
-
-    // 4. Avoid & passed penalty
-    for (const avoid of avoidTerms) {
-      if (avoid.length >= 4 && textCorpus.includes(avoid.toLowerCase())) {
-        score -= 22;
-      }
-    }
+    const { score, matchedConcepts } = metadata;
 
     // Crisp human-readable reason line
     const topColors = summarizePalette(cand.swatches).slice(0, 2).join(' + ');
@@ -1049,7 +1049,7 @@ function rerankAndSelect(candidates, { boardSwatches, keepConcepts, avoidTerms, 
     return {
       ...cand,
       id: `disc_${Math.random().toString(36).slice(2, 10)}`,
-      score,
+      score: score + paletteScore,
       paletteScore,
       matchedConcepts,
       reason
@@ -1057,38 +1057,29 @@ function rerankAndSelect(candidates, { boardSwatches, keepConcepts, avoidTerms, 
   });
 
   scored.sort((a, b) => b.score - a.score);
+  return selectAcrossAngles(scored, limit);
+}
 
-  // Round-robin across synthesized angles for balanced visual exploration
+function selectAcrossAngles(items, limit, score) {
   const byAngle = new Map();
-  for (const item of scored) {
+  for (const item of items) {
     const key = item.angleId || 'default';
     if (!byAngle.has(key)) byAngle.set(key, []);
     byAngle.get(key).push(item);
   }
-
-  const selected = [];
-  const used = new Set();
-  const angleKeys = [...byAngle.keys()];
-  let round = 0;
-
-  while (selected.length < limit && round < 12) {
-    let added = false;
-    for (const key of angleKeys) {
-      const list = byAngle.get(key);
-      if (list && list[round]) {
-        const item = list[round];
-        if (!used.has(item.image)) {
-          used.add(item.image);
-          selected.push(item);
-          added = true;
-          if (selected.length >= limit) break;
-        }
-      }
-    }
-    if (!added) break;
-    round += 1;
+  if (score) {
+    for (const list of byAngle.values()) list.sort((a, b) => score(b) - score(a));
   }
 
+  const selected = [];
+  for (let round = 0; selected.length < limit; round += 1) {
+    const previousLength = selected.length;
+    for (const list of byAngle.values()) {
+      if (list[round]) selected.push(list[round]);
+      if (selected.length >= limit) break;
+    }
+    if (selected.length === previousLength) break;
+  }
   return selected;
 }
 
@@ -1139,36 +1130,36 @@ export async function discoverReferences(board, options = {}) {
     ].map((u) => String(u).split('?')[0].toLowerCase())
   );
 
+  const requests = new Map();
+  const search = (provider, query, count) => {
+    const key = `${provider.name}:${query.toLowerCase()}`;
+    if (!requests.has(key)) requests.set(key, provider(query, count));
+    return requests.get(key);
+  };
   const rawBatches = await Promise.all(
-    angles.map((angle) =>
-      fetchForAngle(angle, { mode: synthesis.mode, sourcePreset })
-    )
+    angles.map((angle) => fetchForAngle(angle, { mode: synthesis.mode, sourcePreset, search }))
   );
 
-  const pool = [];
-  for (const hit of rawBatches.flat()) {
+  const unique = [];
+  // Give each angle a chance to claim shared hits before the shortlist.
+  const hits = selectAcrossAngles(rawBatches.flat(), Infinity);
+  for (const hit of hits) {
     const normImg = String(hit.image || '').split('?')[0].toLowerCase();
     const normPage = String(hit.sourceUrl || '').split('?')[0].toLowerCase();
     if (!normImg || seenUrls.has(normImg) || (normPage && seenUrls.has(normPage))) continue;
     seenUrls.add(normImg);
     if (normPage) seenUrls.add(normPage);
-    pool.push(hit);
-    if (pool.length >= 28) break;
+    unique.push({
+      ...hit,
+      metadata: scoreMetadata(hit, synthesis.keepConcepts, synthesis.avoidTerms)
+    });
   }
 
-  // Extract real perceptual palettes from candidate thumbnails in parallel
-  const palettes = await runPool(pool, 8, (cand) => sampleCandidatePalette(cand));
-  const enriched = pool.map((cand, i) => ({
-    ...cand,
-    swatches: palettes[i] || []
-  }));
-
-  const candidates = rerankAndSelect(enriched, {
-    boardSwatches: synthesis.swatches,
-    keepConcepts: synthesis.keepConcepts,
-    avoidTerms: synthesis.avoidTerms,
-    limit
-  });
+  const budget = Math.min(28, Math.ceil(limit * 1.5));
+  const pool = selectAcrossAngles(unique, budget, (hit) => hit.metadata.score);
+  const palettes = await runPool(pool, 8, sampleCandidatePalette);
+  const enriched = pool.map((candidate, index) => ({ ...candidate, swatches: palettes[index] || [] }));
+  const candidates = rerankAndSelect(enriched, { boardSwatches: synthesis.swatches, limit });
 
   return {
     mode: synthesis.mode,
