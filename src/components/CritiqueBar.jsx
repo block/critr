@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Mic,
   Square,
@@ -22,9 +22,10 @@ function fmtTimer(sec) {
 /**
  * Minimalist radial tick audio gauge inspired by Laras Espresso's radial dial
  */
-function RadialMicMeter({ level = 0 }) {
-  const ticks = 18;
-  const activeCount = Math.max(2, Math.round(level * ticks));
+const meterTicks = 18;
+
+function RadialMicMeter({ activeCount }) {
+  const ticks = meterTicks;
   return (
     <svg className="radial-meter" viewBox="0 0 40 40" aria-hidden="true">
       {Array.from({ length: ticks }).map((_, i) => {
@@ -55,11 +56,48 @@ function RadialMicMeter({ level = 0 }) {
   );
 }
 
+function RecordingReadout({ analyser, startedAt }) {
+  const [activeCount, setActiveCount] = useState(2);
+  const [elapsedSec, setElapsedSec] = useState(0);
+
+  useEffect(() => {
+    const samples = new Uint8Array(analyser.frequencyBinCount);
+    let frame;
+    const readMeter = () => {
+      analyser.getByteFrequencyData(samples);
+      const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
+      setActiveCount(Math.max(2, Math.min(meterTicks, Math.round(average / 90 * meterTicks))));
+      frame = requestAnimationFrame(readMeter);
+    };
+    readMeter();
+    const timer = setInterval(() => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)), 250);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearInterval(timer);
+    };
+  }, [analyser, startedAt]);
+
+  return (
+    <>
+      <RadialMicMeter activeCount={activeCount} />
+      <span
+        style={{
+          fontFamily: 'var(--font-mono)',
+          fontVariantNumeric: 'tabular-nums',
+          fontSize: 13,
+          fontWeight: 600,
+          minWidth: 38
+        }}
+      >
+        {fmtTimer(elapsedSec)}
+      </span>
+    </>
+  );
+}
+
 export default function CritiqueBar({
-  isRecording,
+  recording,
   isTranscribing,
-  elapsedSec,
-  micLevel,
   focusedItem,
   loadingDemo,
   onStartRecord,
@@ -99,22 +137,11 @@ export default function CritiqueBar({
     }
   };
 
-  if (isRecording) {
+  if (recording) {
     return (
       <div className="director-dock-wrap">
         <div className="critique-hud is-recording">
-          <RadialMicMeter level={micLevel} />
-          <span
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontVariantNumeric: 'tabular-nums',
-              fontSize: 13,
-              fontWeight: 600,
-              minWidth: 38
-            }}
-          >
-            {fmtTimer(elapsedSec)}
-          </span>
+          <RecordingReadout analyser={recording.analyser} startedAt={recording.startedAt} />
 
           <div className="hud-focus-pill">
             <Crosshair size={12} />
