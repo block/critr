@@ -1,6 +1,10 @@
-# Critr
+<p align="center">
+  <img src="public/critr-icon.png" alt="Critr icon" width="144" />
+</p>
 
-> Show, don't prompt. Voice-critiqued moodboards for AI agents.
+<h1 align="center">Critr</h1>
+
+<p align="center"><em>Show, don't prompt. Voice-critiqued moodboards for AI agents.</em></p>
 
 **Critr** is a local-first creative direction studio for turning visual, motion, and audio references—plus spoken critique—into structured **Direction Packs** that AI coding and design agents can read directly.
 
