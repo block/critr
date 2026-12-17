@@ -22,7 +22,7 @@ test('legacy segment collisions export distinct frames while unique caches are r
     keyframeFile: i === 2 ? 'unique.png' : 'shared.png'
   }));
   const { exportPath } = await exportBoardToLocalFolder({
-    board: { title: 'Test', items: [item], critiques: [{ segments }] }, workspaceMediaDir: dir
+    board: { id: 'board_test', title: 'Test', items: [item], critiques: [{ segments }] }, workspaceMediaDir: dir
   });
   const tokens = JSON.parse(await fs.readFile(path.join(exportPath, 'tokens.json'), 'utf8'));
   const notes = tokens.references[0].notes;
@@ -30,4 +30,29 @@ test('legacy segment collisions export distinct frames while unique caches are r
   assert.notDeepEqual(frames[0], frames[1]);
   for (const frame of frames.slice(0, 2)) assert.equal(frame.toString('ascii', 1, 4), 'PNG');
   assert.equal(frames[2].toString(), 'cached');
+});
+
+test('same-name boards export separately and a failed re-export preserves the last pack', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'critr-export-folders-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.mock.method(os, 'homedir', () => dir);
+  const first = { id: 'board_first', title: 'Same name', items: [] };
+  const second = { id: 'board_second', title: 'Same name', items: [] };
+  const legacy = path.join(dir, 'moodboards', 'same-name');
+  await fs.mkdir(legacy, { recursive: true });
+  await fs.writeFile(path.join(legacy, 'marker'), 'original');
+  const save = (board) => exportBoardToLocalFolder({ board, workspaceMediaDir: dir });
+
+  const { exportPath } = await save(first);
+  assert.notEqual((await save(second)).exportPath, exportPath);
+  first.lastExportPath = exportPath;
+  first.title = 'Renamed';
+  assert.equal((await save(first)).exportPath, exportPath);
+  const file = path.join(exportPath, 'DIRECTION.md');
+  const saved = await fs.readFile(file, 'utf8');
+  assert.match(saved, /Renamed/);
+  first.items = [{ id: 'missing', filename: 'missing.png' }];
+  await assert.rejects(save(first), { code: 'ENOENT' });
+  assert.equal(await fs.readFile(file, 'utf8'), saved);
+  assert.equal(await fs.readFile(path.join(legacy, 'marker'), 'utf8'), 'original');
 });

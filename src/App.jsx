@@ -9,6 +9,7 @@ import CritiqueBar from './components/CritiqueBar.jsx';
 import CritiquePanel from './components/CritiquePanel.jsx';
 import DiscoverDrawer from './components/DiscoverDrawer.jsx';
 import ExportModal from './components/ExportModal.jsx';
+import MovePinDialog from './components/MovePinDialog.jsx';
 
 export default function App() {
   const [boards, setBoards] = useState([]);
@@ -22,6 +23,9 @@ export default function App() {
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [toast, setToast] = useState('');
+  const [removedPins, setRemovedPins] = useState({});
+  const [failedSaves, setFailedSaves] = useState({});
+  const [movingPin, setMovingPin] = useState(null);
 
   const pendingEdits = useRef(new Map());
   const saveQueue = useRef(Promise.resolve());
@@ -30,6 +34,7 @@ export default function App() {
   const [recording, setRecording] = useState(null);
   const isRecording = Boolean(recording);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [failedRecording, setFailedRecording] = useState(null);
 
   const recorderRef = useRef(null);
   const chunksRef = useRef([]);
@@ -74,8 +79,10 @@ export default function App() {
       pendingEdits.current.delete(id);
       try {
         await api.saveBoardEdits(id, edits);
+        setFailedSaves((current) => ({ ...current, [id]: false }));
       } catch (error) {
         pendingEdits.current.set(id, [...edits, ...(pendingEdits.current.get(id) || [])]);
+        setFailedSaves((current) => ({ ...current, [id]: true }));
         throw error;
       }
     });
@@ -158,15 +165,23 @@ export default function App() {
   );
 
   async function uploadFiles(files) {
+    let added = 0;
+    const failures = [];
     for (const file of files) {
       try {
         const res = await api.uploadAssetFile(board.id, file);
         addItems(board.id, [res.item]);
+        added += 1;
       } catch (err) {
-        showToast(`Upload error: ${err.message}`);
+        failures.push(`${file.name}: ${err.message}`);
       }
     }
-    showToast(`Added ${files.length} ${files.length === 1 ? 'item' : 'items'} to Pin-Up Wall`);
+    if (failures.length) {
+      const more = failures.length > 1 ? ` (+${failures.length - 1} more)` : '';
+      showToast(`Added ${added} of ${files.length} files. Could not add ${failures[0]}${more}`);
+    } else {
+      showToast(`Added ${added} ${added === 1 ? 'item' : 'items'} to Pin-Up Wall`);
+    }
   }
 
   // Global Cmd+V paste support
@@ -247,19 +262,64 @@ export default function App() {
   };
 
   const handleImportUrl = async (url) => {
-    if (!board) return;
+    if (!board) return false;
     try {
       const res = await api.trackBoardUpdate(board.id, api.importAssetUrl(board.id, url));
       addItems(board.id, [res.item]);
       showToast('Clipped media onto board');
+      return true;
     } catch (err) {
       showToast(`Could not clip URL: ${err.message}`);
+      return false;
     }
   };
 
+  const clearPinFocus = (itemId) => {
+    setFocusedItemId((current) => current === itemId ? null : current);
+    setHoveredNoteItemId((current) => current === itemId ? null : current);
+    setLiveBoxes((current) => Object.fromEntries(
+      Object.entries(current).filter(([id]) => id !== itemId)
+    ));
+  };
+
   const handleDeleteItem = (itemId) => {
-    if (!board) return;
+    const index = board.items.findIndex((item) => item.id === itemId);
+    if (index < 0) return;
+    const removal = {
+      item: board.items[index],
+      beforeId: board.items[index + 1]?.id,
+      afterId: board.items[index - 1]?.id
+    };
     persistBoardEdit(board.id, { type: 'delete-item', itemId });
+    clearPinFocus(itemId);
+    setRemovedPins((current) => ({ ...current, [board.id]: removal }));
+  };
+
+  const handleUndoRemove = () => {
+    const id = board.id;
+    const removal = removedPins[id];
+    persistBoardEdit(id, { type: 'restore-item', ...removal });
+    flushBoardEdits(id).then(() => {
+      setRemovedPins((current) => current[id] === removal ? { ...current, [id]: null } : current);
+    }).catch(() => {});
+  };
+
+  const handleMovePin = async (destinationId, operationId) => {
+    const { boardId, itemId } = movingPin;
+    await flushBoardEdits(boardId);
+    await flushBoardEdits(destinationId);
+    const { moved } = await api.trackBoardUpdate(boardId, api.moveItem(boardId, itemId, destinationId, operationId));
+    updateActiveBoard(boardId, (current) => ({
+      ...current,
+      items: current.items.filter((item) => item.id !== itemId),
+      critiques: current.critiques.flatMap((critique) => {
+        const segments = critique.segments.filter((segment) => segment.itemId !== itemId);
+        return segments.length || !critique.segments.length ? [{ ...critique, segments }] : [];
+      })
+    }));
+    clearPinFocus(itemId);
+    setMovingPin(null);
+    showToast(`Moved pin to ${moved.title}`);
   };
 
   const handleRenameBoard = (title) => {
@@ -320,7 +380,7 @@ export default function App() {
 
   // Start / Stop Voice Critique Recording
   const startRecording = async () => {
-    if (!board || isRecording || isTranscribing || startingRecording.current) return;
+    if (!board || failedRecording || isRecording || isTranscribing || startingRecording.current) return;
     startingRecording.current = true;
     let stream;
     let audioCtx;
@@ -367,50 +427,14 @@ export default function App() {
           return;
         }
 
-        await api.trackBoardUpdate(board.id, submitRecording(blob, durationMs));
+        await retryRecording({
+          id: crypto.randomUUID(),
+          boardId: board.id,
+          blob,
+          durationMs,
+          timeline: [...timelineRef.current]
+        });
       };
-
-      async function submitRecording(blob, durationMs) {
-        setIsTranscribing(true);
-        try {
-          const reader = new FileReader();
-          const dataUrl = await new Promise((resolve, reject) => {
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-          });
-
-          const res = await api.submitCritique(board.id, {
-            audioBase64: dataUrl,
-            mimeType: blob.type,
-            durationMs,
-            timeline: timelineRef.current
-          });
-
-          const updatedBoard = res.board;
-          const praisedIds = new Set(
-            (res.critique.segments || [])
-              .filter((s) => s.stance !== 'avoid' && s.itemId)
-              .map((s) => s.itemId)
-          );
-          const praisedSwatches = (updatedBoard.items || [])
-            .filter((it) => praisedIds.size === 0 || praisedIds.has(it.id))
-            .flatMap((it) => it.palette || []);
-          addCritique(board.id, res.critique);
-          if (praisedSwatches.length) {
-            persistBoardEdit(board.id, { type: 'add-swatches', swatches: praisedSwatches });
-          }
-          setLiveBoxes({});
-          setDiscoverOpen(false);
-          setDrawerOpen(true);
-          const n = res.critique.segments.length;
-          showToast(`Bound ${n} voice ${n === 1 ? 'note' : 'notes'} to board`);
-        } catch (err) {
-          showToast(`Transcription error: ${err.message}`);
-        } finally {
-          setIsTranscribing(false);
-        }
-      }
 
       recorder.start(250);
       setRecording({ analyser, startedAt: recStartRef.current });
@@ -425,6 +449,55 @@ export default function App() {
     }
   };
 
+  const retryRecording = async (draft) => {
+    setIsTranscribing(true);
+    await api.trackBoardUpdate(draft.boardId, submitRecording(draft));
+  };
+
+  async function submitRecording(draft) {
+    try {
+      const reader = new FileReader();
+      const dataUrl = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(draft.blob);
+      });
+
+      const res = await api.submitCritique(draft.boardId, {
+        audioBase64: dataUrl,
+        mimeType: draft.blob.type,
+        durationMs: draft.durationMs,
+        timeline: draft.timeline,
+        requestId: draft.id
+      });
+
+      const updatedBoard = res.board;
+      const praisedIds = new Set(
+        (res.critique.segments || [])
+          .filter((s) => s.stance !== 'avoid' && s.itemId)
+          .map((s) => s.itemId)
+      );
+      const praisedSwatches = (updatedBoard.items || [])
+        .filter((it) => praisedIds.size === 0 || praisedIds.has(it.id))
+        .flatMap((it) => it.palette || []);
+      addCritique(draft.boardId, res.critique);
+      if (praisedSwatches.length) {
+        persistBoardEdit(draft.boardId, { type: 'add-swatches', swatches: praisedSwatches });
+      }
+      setFailedRecording(null);
+      setLiveBoxes({});
+      setDiscoverOpen(false);
+      setDrawerOpen(true);
+      const n = res.critique.segments.length;
+      showToast(`Bound ${n} voice ${n === 1 ? 'note' : 'notes'} to board`);
+    } catch (err) {
+      setFailedRecording(draft);
+      showToast(`Transcription error: ${err.message}`);
+    } finally {
+      setIsTranscribing(false);
+    }
+  }
+
   const stopRecording = () => {
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.stop();
@@ -432,7 +505,7 @@ export default function App() {
   };
 
   const handleSubmitTypedNote = async (text) => {
-    if (!board) return;
+    if (!board || isTranscribing) return false;
     setIsTranscribing(true);
     try {
       const timeline = focusedItemId
@@ -448,10 +521,13 @@ export default function App() {
       const res = await api.trackBoardUpdate(board.id, api.submitCritique(board.id, { text, timeline }));
       addCritique(board.id, res.critique);
       setLiveBoxes({});
+      setDiscoverOpen(false);
       setDrawerOpen(true);
       showToast('Critique note bound to board');
+      return true;
     } catch (err) {
-      showToast(err.message);
+      showToast(`Could not save note: ${err.message}`);
+      return false;
     } finally {
       setIsTranscribing(false);
     }
@@ -531,6 +607,13 @@ export default function App() {
               onVideoMoment={handleVideoMoment}
               onSoundTrigger={handleSoundTrigger}
               onDeleteItem={handleDeleteItem}
+              onMoveItem={boards.length > 1 && !isRecording && !isTranscribing
+                ? (itemId) => setMovingPin({ boardId: board.id, itemId }) : null}
+              canUndo={Boolean(removedPins[board.id])}
+              onUndo={handleUndoRemove}
+              onDismissUndo={() => setRemovedPins((current) => ({ ...current, [board.id]: null }))}
+              saveFailed={Boolean(failedSaves[board.id])}
+              onRetrySave={() => flushBoardEdits(board.id).catch(() => {})}
               loadingDemo={loadingDemo}
             />
 
@@ -557,7 +640,14 @@ export default function App() {
             )}
 
             <CritiqueBar
+              key={board.id}
               recording={recording}
+              failedRecording={failedRecording}
+              onRetryRecording={() => {
+                if (failedRecording.boardId === board.id) retryRecording(failedRecording);
+              }}
+              canRetryRecording={failedRecording?.boardId === board.id}
+              onDiscardRecording={() => setFailedRecording(null)}
               isTranscribing={isTranscribing}
               focusedItem={focusedItem}
               loadingDemo={loadingDemo}
@@ -571,6 +661,14 @@ export default function App() {
           </div>
         )}
       </div>
+
+      {movingPin && (
+        <MovePinDialog
+          boards={boards.filter((entry) => entry.id !== movingPin.boardId)}
+          onMove={handleMovePin}
+          onClose={() => setMovingPin(null)}
+        />
+      )}
 
       {exportSnapshot && exportSnapshot.id === board?.id && (
         <ExportModal
@@ -604,7 +702,7 @@ export default function App() {
         </div>
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
     </div>
   );
 }
