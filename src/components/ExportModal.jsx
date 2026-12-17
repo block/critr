@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, FolderOutput, Copy, Check, FileText, Image as ImageIcon } from 'lucide-react';
+import { X, FolderOpen, Copy, Check, FileText, ImageIcon } from './icons.jsx';
 import { renderContactSheet } from '../lib/contactSheet.js';
 import { exportFolderName } from '../lib/exportPath.js';
 import { exportBoard } from '../lib/api.js';
@@ -140,22 +140,22 @@ export default function ExportModal({ board, onClose, onExported }) {
             disabled={exporting}
             aria-label="Close export modal"
           >
-            <X size={16} strokeWidth={1.6} />
+            <X size={20} />
           </button>
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
           <span className="hud-focus-pill">
-            <FileText size={12} /> DIRECTION.md
+            <FileText size={15} /> DIRECTION.md
           </span>
           <span className="hud-focus-pill">
-            <FileText size={12} /> tokens.json
+            <FileText size={15} /> tokens.json
           </span>
           <span className="hud-focus-pill">
-            <ImageIcon size={12} /> contact-sheet.png
+            <ImageIcon size={15} /> contact-sheet.png
           </span>
           <span className="hud-focus-pill">
-            <FolderOutput size={12} /> refs/ ({board.items?.length || 0} assets)
+            <FolderOpen size={15} /> refs/ ({board.items?.length || 0} assets)
           </span>
         </div>
 
@@ -213,14 +213,14 @@ export default function ExportModal({ board, onClose, onExported }) {
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="btn btn-sm" onClick={() => copyText('path', result.exportPath)}>
-                  {copiedKey === 'path' ? <Check size={12} /> : <Copy size={12} />}
+                  {copiedKey === 'path' ? <Check size={15} /> : <Copy size={15} />}
                   <span>{copiedKey === 'path' ? 'Copied Path' : 'Copy Path'}</span>
                 </button>
                 <button
                   className="btn btn-primary btn-sm"
                   onClick={() => copyText('prompt', agentPrompt)}
                 >
-                  {copiedKey === 'prompt' ? <Check size={12} /> : <Copy size={12} />}
+                  {copiedKey === 'prompt' ? <Check size={15} /> : <Copy size={15} />}
                   <span>
                     {copiedKey === 'prompt' ? 'Copied Prompt' : 'Copy Agent Handoff Prompt'}
                   </span>
@@ -247,7 +247,7 @@ export default function ExportModal({ board, onClose, onExported }) {
             disabled={exporting || rendering}
             onClick={handleExport}
           >
-            <FolderOutput size={14} />
+            <FolderOpen size={18} />
             <span>
               {exporting
                 ? 'Writing to Disk…'

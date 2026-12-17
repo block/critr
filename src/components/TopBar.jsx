@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Square,
-  FolderOutput,
+  Stop,
+  FolderOpen,
   Plus,
-  MessageSquare,
-  ChevronDown,
-  Layers,
+  Chat,
+  CaretDown,
+  Stack,
   ArrowRight,
   Compass
-} from 'lucide-react';
+} from './icons.jsx';
 
 export default function TopBar({
   boards,
@@ -85,10 +85,10 @@ export default function TopBar({
             aria-expanded={menuOpen}
             aria-haspopup="menu"
           >
-            <Layers size={13} />
+            <Stack size={22} />
             <span>Boards</span>
-            <ChevronDown
-              size={12}
+            <CaretDown
+              size={15}
               style={{
                 transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
                 transition: 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1)'
@@ -145,7 +145,7 @@ export default function TopBar({
                     disabled={!newName.trim()}
                     aria-label="Create board"
                   >
-                    <ArrowRight size={13} />
+                    <ArrowRight size={16} />
                   </button>
                 </form>
               ) : (
@@ -154,7 +154,7 @@ export default function TopBar({
                   className="boards-new-btn"
                   onClick={() => setCreating(true)}
                 >
-                  <Plus size={14} />
+                  <Plus size={18} />
                   <span>New board</span>
                 </button>
               )}
@@ -168,7 +168,7 @@ export default function TopBar({
           onClick={onToggleDiscover}
           title="Pull fresh visual references matching your combined direction"
         >
-          <Compass size={13} />
+          <Compass size={22} />
           <span>Find More</span>
         </button>
 
@@ -177,7 +177,7 @@ export default function TopBar({
           onClick={onToggleDrawer}
           title="Toggle critique timeline"
         >
-          <MessageSquare size={13} />
+          <Chat size={22} />
           <span>Notes</span>
         </button>
 
@@ -187,7 +187,7 @@ export default function TopBar({
             disabled={!board}
             onClick={onToggleRecord}
           >
-            <Square size={11} fill="currentColor" />
+            <Stop size={18} />
             <span>Stop Recording</span>
           </button>
         )}
@@ -197,7 +197,7 @@ export default function TopBar({
           disabled={!board}
           onClick={onOpenExport}
         >
-          <FolderOutput size={13} />
+          <FolderOpen size={22} />
           <span>Export</span>
         </button>
       </div>
