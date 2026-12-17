@@ -53,6 +53,17 @@ export async function exportBoardToLocalFolder({
     (c.segments || []).map((s) => ({ ...s, critiqueTitle: c.title, critiqueAt: c.createdAt }))
   );
 
+  // Legacy recordings can share segment IDs and overwrite each other's cached frame.
+  const frameOwners = new Map();
+  for (const seg of segments) {
+    if (!seg.keyframeFile) continue;
+    const file = path.basename(seg.keyframeFile);
+    const owner = frameOwners.get(file);
+    if (owner === undefined) frameOwners.set(file, seg);
+    else if (owner && (owner.itemId !== seg.itemId || owner.mediaTime !== seg.mediaTime)) {
+      frameOwners.set(file, null);
+    }
+  }
   const segmentArtifacts = new Map();
   let calloutIndex = 0;
 
@@ -65,16 +76,17 @@ export async function exportBoardToLocalFolder({
       calloutIndex += 1;
       const cropName = `callout-${String(calloutIndex).padStart(2, '0')}-${slugify(item.title)}.png`;
       const ok = await cropImageRegion(srcPath, seg.box, path.join(refsDir, cropName));
-      if (ok) segmentArtifacts.set(seg.id, `refs/${cropName}`);
+      if (ok) segmentArtifacts.set(seg, `refs/${cropName}`);
     } else if (typeof seg.mediaTime === 'number' && item.kind === 'video') {
       calloutIndex += 1;
       const frameName = `keyframe-${String(calloutIndex).padStart(2, '0')}-${slugify(item.title)}-${seg.mediaTime.toFixed(1)}s.png`;
       const framePath = path.join(refsDir, frameName);
-      const copied = seg.keyframeFile && await fs.copyFile(
-        path.join(workspaceMediaDir, path.basename(seg.keyframeFile)), framePath
+      const file = seg.keyframeFile && path.basename(seg.keyframeFile);
+      const copied = frameOwners.get(file) && await fs.copyFile(
+        path.join(workspaceMediaDir, file), framePath
       ).then(() => true, () => false);
       const ok = copied || await extractVideoFrame(srcPath, seg.mediaTime, framePath);
-      if (ok) segmentArtifacts.set(seg.id, `refs/${frameName}`);
+      if (ok) segmentArtifacts.set(seg, `refs/${frameName}`);
     }
   }
 
@@ -146,7 +158,7 @@ export async function exportBoardToLocalFolder({
           stance: s.stance,
           dimensions: s.dimensions,
           text: s.text,
-          artifact: segmentArtifacts.get(s.id) || null,
+          artifact: segmentArtifacts.get(s) || null,
           mediaTime: s.mediaTime,
           box: s.box
         }))
@@ -224,7 +236,7 @@ export async function exportBoardToLocalFolder({
     if (itemSegs.length) {
       for (const s of itemSegs) {
         const tag = s.stance === 'avoid' ? 'AVOID' : s.stance === 'keep' ? 'KEEP' : 'NOTE';
-        const art = segmentArtifacts.get(s.id);
+        const art = segmentArtifacts.get(s);
         const loc = [];
         if (s.box) loc.push(`cropped region \`./${art || ''}\``);
         if (typeof s.mediaTime === 'number')
