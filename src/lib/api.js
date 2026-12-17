@@ -45,6 +45,14 @@ export async function deleteBoard(id) {
   );
 }
 
+export async function moveItem(boardId, itemId, destinationId, operationId) {
+  return handle(await fetch(`/api/boards/${encodeURIComponent(boardId)}/move-item`, {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify({ itemId, destinationId, operationId })
+  }));
+}
+
 export async function loadDemoAssets(boardId) {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/demo`, { method: 'POST' })

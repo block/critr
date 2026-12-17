@@ -13,7 +13,7 @@
 1. **Pin-Up Wall** — Drop images, short videos, GIFs, or audio clips onto a board (or paste with `⌘V` / clip from a URL). Color palettes are automatically extracted from each visual reference.
 2. **Voice Critique + Attention Binding** — Hit **Record Critique** and talk naturally while hovering cards, dragging highlight boxes around specific details, scrubbing video moments, or triggering audio clips. Local Whisper transcribes your speech and automatically binds each remark to the exact reference, cropped detail, or video timestamp you were interacting with.
 3. **Find More** — Synthesize combined search angles from your praised notes and board palette, pull fresh curated visual references (Cosmos, Openverse CC, Wikimedia Archive, plus optional Are.na v3), rank them by perceptual palette harmony and concept match, and **`+ Pin`** or **`× Pass`** hits straight onto your wall.
-4. **Export Direction Pack** — One click writes a self-contained folder to `~/moodboards/<board-slug>/` containing:
+4. **Export Direction Pack** — One click writes a self-contained folder to `~/moodboards/<board-slug>--<board-id>/` containing:
    - `DIRECTION.md` — Structured Keep / Avoid guardrails, extracted swatches, per-reference notes, and raw transcripts
    - `tokens.json` — Machine-readable swatches, audio references, principles, and callout coordinates
    - `contact-sheet.png` — Numbered visual overview of references, crops, and video keyframes
@@ -74,7 +74,7 @@ If you are an agent helping with setup, share the link and commands above and le
 ## Storage & Privacy
 
 - All boards and uploaded media are stored locally in `~/moodboards/.workspace/`.
-- Exported Direction Packs are written locally to `~/moodboards/<board-slug>/`.
+- Exported Direction Packs are written locally to `~/moodboards/<board-slug>--<board-id>/`.
 - Voice transcription runs 100% locally via `whisper-cli`; nothing is sent to external APIs.
 
 ## License & Governance

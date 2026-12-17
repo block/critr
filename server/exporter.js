@@ -3,13 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { cropImageRegion, extractVideoFrame } from './media.js';
 
-export function slugify(name = 'untitled-board') {
-  const s = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return s || 'untitled-board';
-}
+import { exportFolderName, slugify } from '../src/lib/exportPath.js';
 
 function fmtTime(ms = 0) {
   const sec = Math.max(0, Math.floor(ms / 1000));
@@ -18,13 +12,47 @@ function fmtTime(ms = 0) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export async function exportBoardToLocalFolder({
-  board,
-  workspaceMediaDir,
-  contactSheetBase64
-}) {
+export async function exportBoardToLocalFolder({ board, workspaceMediaDir, contactSheetBase64 }) {
+  const root = path.join(os.homedir(), 'moodboards');
+  await fs.mkdir(root, { recursive: true });
+  const name = exportFolderName(board);
+  const destination = path.join(root, name);
+  const backup = path.join(root, `.${name}-previous`);
+  const staging = await fs.mkdtemp(path.join(root, `.${name}-staging-`));
+  try {
+    // A restart between renames leaves the last good export in the backup.
+    if (await exists(backup)) {
+      if (await exists(destination)) await fs.rm(backup, { recursive: true });
+      else await fs.rename(backup, destination);
+    }
+    const result = await writeDirectionPack(board, workspaceMediaDir, contactSheetBase64, staging);
+    const replace = await exists(destination);
+    if (replace) await fs.rename(destination, backup);
+    try {
+      await fs.rename(staging, destination);
+    } catch (error) {
+      if (replace) await fs.rename(backup, destination);
+      throw error;
+    }
+    if (replace) await fs.rm(backup, { recursive: true }).catch(() => {});
+    return { ...result, exportPath: destination };
+  } finally {
+    await fs.rm(staging, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function exists(file) {
+  try {
+    await fs.stat(file);
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+async function writeDirectionPack(board, workspaceMediaDir, contactSheetBase64, exportRoot) {
   const slug = slugify(board.title);
-  const exportRoot = path.join(os.homedir(), 'moodboards', slug);
   const refsDir = path.join(exportRoot, 'refs');
   await fs.mkdir(refsDir, { recursive: true });
 
@@ -35,12 +63,8 @@ export async function exportBoardToLocalFolder({
   for (const item of board.items || []) {
     const src = path.join(workspaceMediaDir, item.filename);
     const dst = path.join(refsDir, item.filename);
-    try {
-      await fs.copyFile(src, dst);
-      copiedRefMap.set(item.id, `refs/${item.filename}`);
-    } catch {
-      // ignore missing file
-    }
+    await fs.copyFile(src, dst);
+    copiedRefMap.set(item.id, `refs/${item.filename}`);
     if (item.poster) {
       const pSrc = path.join(workspaceMediaDir, item.poster);
       const pDst = path.join(refsDir, item.poster);
@@ -278,7 +302,6 @@ export async function exportBoardToLocalFolder({
   await fs.writeFile(path.join(exportRoot, 'DIRECTION.md'), mdContent, 'utf8');
 
   return {
-    exportPath: exportRoot,
     files: [
       'DIRECTION.md',
       'tokens.json',

@@ -44,41 +44,42 @@ export async function transcribeAudio(inputAudioPath, workDir) {
   const wavPath = `${base}.wav`;
   const outPrefix = `${base}-out`;
 
-  // Convert MediaRecorder webm/mp4/ogg to 16kHz mono wav
-  await execFileAsync(FFMPEG, [
-    '-y',
-    '-i', inputAudioPath,
-    '-af', 'apad=pad_dur=0.5',
-    '-ar', '16000',
-    '-ac', '1',
-    '-c:a', 'pcm_s16le',
-    wavPath
-  ]);
+  try {
+    // Convert MediaRecorder webm/mp4/ogg to 16kHz mono wav
+    await execFileAsync(FFMPEG, [
+      '-y',
+      '-i', inputAudioPath,
+      '-af', 'apad=pad_dur=0.5',
+      '-ar', '16000',
+      '-ac', '1',
+      '-c:a', 'pcm_s16le',
+      wavPath
+    ]);
 
-  // Keep natural speech boundaries. Character limits can split a single instruction.
-  await execFileAsync(WHISPER, [
-    '-m', modelPath,
-    '-f', wavPath,
-    '-l', 'en',
-    '-oj',
-    '-of', outPrefix
-  ]);
+    // Keep natural speech boundaries. Character limits can split a single instruction.
+    await execFileAsync(WHISPER, [
+      '-m', modelPath,
+      '-f', wavPath,
+      '-l', 'en',
+      '-oj',
+      '-of', outPrefix
+    ]);
 
-  const jsonRaw = await fs.readFile(`${outPrefix}.json`, 'utf8');
-  const parsed = JSON.parse(jsonRaw);
-  const rawSegments = (parsed.transcription || [])
-    .map((seg) => ({
-      startMs: seg.offsets?.from ?? 0,
-      endMs: seg.offsets?.to ?? 0,
-      text: (seg.text || '').trim()
-    }))
-    .filter((s) => s.text && !/^\[.*\]$/.test(s.text) && !/^\(.*\)$/.test(s.text));
-
-  // Cleanup temp files
-  await fs.rm(wavPath, { force: true }).catch(() => {});
-  await fs.rm(`${outPrefix}.json`, { force: true }).catch(() => {});
-
-  return rawSegments;
+    const jsonRaw = await fs.readFile(`${outPrefix}.json`, 'utf8');
+    const parsed = JSON.parse(jsonRaw);
+    return (parsed.transcription || [])
+      .map((seg) => ({
+        startMs: seg.offsets?.from ?? 0,
+        endMs: seg.offsets?.to ?? 0,
+        text: (seg.text || '').trim()
+      }))
+      .filter((s) => s.text && !/^\[.*\]$/.test(s.text) && !/^\(.*\)$/.test(s.text));
+  } finally {
+    await Promise.allSettled([
+      fs.rm(wavPath, { force: true }),
+      fs.rm(`${outPrefix}.json`, { force: true })
+    ]);
+  }
 }
 
 const UNCERTAIN_RE = /\b((?:don'?t|do not) (?:really )?know (?:if|whether|how i feel)|not (?:quite |really )?sure|unsure|undecided|on the fence|mixed feelings|can'?t (?:decide|tell)|maybe|might like|or not)\b/i;

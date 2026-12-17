@@ -3,6 +3,8 @@ import {
   UploadSimple,
   Sparkle,
   Trash,
+  ArrowRight,
+  X,
   Play,
   PlayFilled,
   Pause,
@@ -14,6 +16,39 @@ import {
 import { mediaUrl } from '../lib/api.js';
 import { soundEngine } from '../lib/soundEngine.js';
 
+function PinActions({ itemId, onDelete, onMove }) {
+  return (
+    <div className="pin-actions" onMouseDown={(event) => event.stopPropagation()}>
+      {onMove && (
+        <button
+          type="button"
+          className="pin-delete-btn"
+          title="Move to board"
+          aria-label="Move to board"
+          onClick={(event) => {
+            event.stopPropagation();
+            onMove(itemId);
+          }}
+        >
+          <ArrowRight size={16} />
+        </button>
+      )}
+      <button
+        type="button"
+        className="pin-delete-btn"
+        title="Remove from board"
+        aria-label="Remove from board"
+        onClick={(event) => {
+          event.stopPropagation();
+          onDelete(itemId);
+        }}
+      >
+        <Trash size={15} />
+      </button>
+    </div>
+  );
+}
+
 function AudioPinCard({
   item,
   index,
@@ -23,7 +58,8 @@ function AudioPinCard({
   notes,
   onFocus,
   onSoundTrigger,
-  onDelete
+  onDelete,
+  onMove
 }) {
   const [playing, setPlaying] = useState(false);
 
@@ -58,16 +94,7 @@ function AudioPinCard({
                 : `Sound · ${(item.duration || 0).toFixed(1)}s`}
             </span>
           </span>
-          <button
-            className="pin-delete-btn"
-            title="Remove from board"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(item.id);
-            }}
-          >
-            <Trash size={15} />
-          </button>
+          <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
         </div>
 
         <div className="waveform-bars">
@@ -110,7 +137,8 @@ function VideoPinCard({
   notes,
   onFocus,
   onVideoMoment,
-  onDelete
+  onDelete,
+  onMove
 }) {
   const videoRef = useRef(null);
   const [playing, setPlaying] = useState(false);
@@ -187,16 +215,7 @@ function VideoPinCard({
                 : `Motion · ${(duration || 0).toFixed(1)}s`}
             </span>
           </span>
-          <button
-            className="pin-delete-btn"
-            title="Remove from board"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(item.id);
-            }}
-          >
-            <Trash size={15} />
-          </button>
+          <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
         </div>
       </div>
 
@@ -274,7 +293,8 @@ function ImagePinCard({
   liveBox,
   onFocus,
   onRegionBox,
-  onDelete
+  onDelete,
+  onMove
 }) {
   const wrapRef = useRef(null);
   const [dragBox, setDragBox] = useState(null);
@@ -388,17 +408,7 @@ function ImagePinCard({
             <ImageIcon size={14} />
             <span>{isFocused && isRecording ? 'Talking · drag to box' : 'Drag to box detail'}</span>
           </span>
-          <button
-            className="pin-delete-btn"
-            title="Remove from board"
-            onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(item.id);
-            }}
-          >
-            <Trash size={15} />
-          </button>
+          <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
         </div>
       </div>
 
@@ -437,6 +447,12 @@ export default function PinUpWall({
   onVideoMoment,
   onSoundTrigger,
   onDeleteItem,
+  onMoveItem,
+  canUndo,
+  onUndo,
+  onDismissUndo,
+  saveFailed,
+  onRetrySave,
   loadingDemo
 }) {
   const emptyFileInputRef = useRef(null);
@@ -482,6 +498,20 @@ export default function PinUpWall({
           </div>
         )}
       </div>
+
+      {(canUndo || saveFailed) && (
+        <div className="wall-recovery">
+          {canUndo && (
+            <>
+              <button type="button" className="btn btn-sm" onClick={onUndo}>Undo remove pin</button>
+              <button type="button" className="circle-btn circle-btn-sm" aria-label="Dismiss undo" onClick={onDismissUndo}>
+                <X size={12} />
+              </button>
+            </>
+          )}
+          {saveFailed && <button type="button" className="btn btn-sm" onClick={onRetrySave}>Retry save</button>}
+        </div>
+      )}
 
       {!count ? (
         <div className="empty-wall">
@@ -533,6 +563,7 @@ export default function PinUpWall({
                   onFocus={onFocusItem}
                   onSoundTrigger={onSoundTrigger}
                   onDelete={onDeleteItem}
+                  onMove={onMoveItem}
                 />
               );
             }
@@ -549,6 +580,7 @@ export default function PinUpWall({
                   onFocus={onFocusItem}
                   onVideoMoment={onVideoMoment}
                   onDelete={onDeleteItem}
+                  onMove={onMoveItem}
                 />
               );
             }
@@ -566,6 +598,7 @@ export default function PinUpWall({
                 onFocus={onFocusItem}
                 onRegionBox={onRegionBox}
                 onDelete={onDeleteItem}
+                onMove={onMoveItem}
               />
             );
           })}

@@ -97,6 +97,10 @@ function RecordingReadout({ analyser, startedAt }) {
 
 export default function CritiqueBar({
   recording,
+  failedRecording,
+  canRetryRecording,
+  onRetryRecording,
+  onDiscardRecording,
   isTranscribing,
   focusedItem,
   loadingDemo,
@@ -114,13 +118,20 @@ export default function CritiqueBar({
   const [importingUrl, setImportingUrl] = useState(false);
   const [typingOpen, setTypingOpen] = useState(false);
   const [typedText, setTypedText] = useState('');
+  const [sendingNote, setSendingNote] = useState(false);
 
   const handleSendNote = async (e) => {
     e.preventDefault();
-    if (!typedText.trim()) return;
-    await onSubmitTypedNote(typedText.trim());
-    setTypedText('');
-    setTypingOpen(false);
+    if (sendingNote || !typedText.trim()) return;
+    setSendingNote(true);
+    try {
+      if (await onSubmitTypedNote(typedText.trim())) {
+        setTypedText('');
+        setTypingOpen(false);
+      }
+    } finally {
+      setSendingNote(false);
+    }
   };
 
   const handleUrlSubmit = async (e) => {
@@ -128,10 +139,11 @@ export default function CritiqueBar({
     if (!urlVal.trim()) return;
     setImportingUrl(true);
     try {
-      await onImportUrl(urlVal.trim());
-      setUrlVal('');
-      setUrlOpen(false);
-      setTrayOpen(false);
+      if (await onImportUrl(urlVal.trim())) {
+        setUrlVal('');
+        setUrlOpen(false);
+        setTrayOpen(false);
+      }
     } finally {
       setImportingUrl(false);
     }
@@ -163,7 +175,7 @@ export default function CritiqueBar({
     );
   }
 
-  if (isTranscribing) {
+  if (isTranscribing && !sendingNote) {
     return (
       <div className="director-dock-wrap">
         <div className="critique-hud" style={{ padding: '0 18px' }}>
@@ -258,7 +270,8 @@ export default function CritiqueBar({
           <input
             autoFocus
             className="hud-input"
-            style={{ background: 'transparent', border: 'none', padding: '5px 4px', width: 290 }}
+            readOnly={importingUrl}
+            aria-label="Media URL"
             value={urlVal}
             onChange={(e) => setUrlVal(e.target.value)}
             placeholder="Paste image, video, or audio URL…"
@@ -282,11 +295,23 @@ export default function CritiqueBar({
         </form>
       )}
 
+      {failedRecording && (
+        <div className="critique-hud">
+          {canRetryRecording ? (
+            <button type="button" className="btn btn-sm" onClick={onRetryRecording}>Retry transcription</button>
+          ) : <span>Return to the recording’s board to retry.</span>}
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscardRecording}>
+            Discard recording
+          </button>
+        </div>
+      )}
+
       {/* Primary Floating Director Dock — unified 50px pill with 38px concentric controls */}
       <div className="critique-hud">
         <button
           type="button"
           className="hud-add-btn"
+          disabled={sendingNote}
           onClick={() => {
             setUrlOpen(false);
             setTypingOpen(false);
@@ -307,6 +332,7 @@ export default function CritiqueBar({
               <button
                 type="button"
                 className="capsule-icon-btn"
+                disabled={sendingNote || Boolean(failedRecording)}
                 onClick={() => {
                   setTypingOpen(false);
                   onStartRecord();
@@ -321,9 +347,11 @@ export default function CritiqueBar({
                 autoFocus
                 className="capsule-text-input"
                 value={typedText}
+                readOnly={sendingNote}
+                aria-label="Critique note"
                 onChange={(e) => setTypedText(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Escape') setTypingOpen(false);
+                  if (e.key === 'Escape' && !sendingNote) setTypingOpen(false);
                 }}
                 placeholder={notePlaceholder}
               />
@@ -331,7 +359,7 @@ export default function CritiqueBar({
               <button
                 type="submit"
                 className={`capsule-icon-btn ${typedText.trim() ? 'is-send-ready' : ''}`}
-                disabled={!typedText.trim()}
+                disabled={sendingNote || !typedText.trim()}
                 title="Add critique note"
                 aria-label="Send note"
               >
@@ -341,6 +369,7 @@ export default function CritiqueBar({
               <button
                 type="button"
                 className="capsule-icon-btn"
+                disabled={sendingNote}
                 onClick={() => setTypingOpen(false)}
                 title="Back to voice"
                 aria-label="Close text input"
@@ -353,6 +382,7 @@ export default function CritiqueBar({
               <button
                 type="button"
                 className="capsule-voice-btn"
+                disabled={Boolean(failedRecording)}
                 onClick={() => {
                   setTrayOpen(false);
                   setUrlOpen(false);

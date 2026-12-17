@@ -42,9 +42,8 @@ export default function CritiquePanel({
             padding: '12px 2px'
           }}
         >
-          No voice critiques yet. Tap <strong>Record Critique</strong> below and walk through your
-          references out loud—every remark binds automatically to the image, highlight box, video
-          moment, or sound you were engaging with.
+          No critique notes yet. Select <strong>Record Critique</strong> to talk through your
+          references, or select the keyboard icon to type a note.
         </div>
       ) : (
         <>

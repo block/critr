@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, FolderOpen, Copy, Check, FileText, ImageIcon } from './icons.jsx';
 import { renderContactSheet } from '../lib/contactSheet.js';
+import { exportFolderName } from '../lib/exportPath.js';
 import { exportBoard } from '../lib/api.js';
 
 export default function ExportModal({ board, onClose, onExported }) {
@@ -9,13 +10,29 @@ export default function ExportModal({ board, onClose, onExported }) {
   const [exporting, setExporting] = useState(false);
   const [result, setResult] = useState(null);
   const [copiedKey, setCopiedKey] = useState(null);
+  const [error, setError] = useState('');
+  const [previewError, setPreviewError] = useState(false);
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
   useEffect(() => {
     let alive = true;
     setRendering(true);
+    setPreviewError(false);
     renderContactSheet(board)
       .then((dataUrl) => {
         if (alive) setContactSheet(dataUrl);
+      })
+      .catch(() => {
+        if (alive) {
+          setContactSheet(null);
+          setPreviewError(true);
+        }
       })
       .finally(() => {
         if (alive) setRendering(false);
@@ -27,34 +44,53 @@ export default function ExportModal({ board, onClose, onExported }) {
 
   const handleExport = async () => {
     setExporting(true);
+    setError('');
     try {
       const res = await exportBoard(board.id, board, contactSheet);
       setResult(res);
       onExported(res.board, res.exportPath);
+    } catch (err) {
+      setError(`Could not export: ${err.message}`);
     } finally {
       setExporting(false);
     }
   };
 
   const copyText = async (key, text) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(key);
-    setTimeout(() => setCopiedKey(null), 1800);
+    setError('');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1800);
+    } catch {
+      setError('Could not copy to the clipboard.');
+    }
   };
 
-  const slug =
-    (board.title || 'untitled-board')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'untitled-board';
+  const handleClose = () => {
+    if (exporting) return;
+    dialogRef.current.close();
+    onClose();
+  };
 
   const agentPrompt = result
-    ? `Follow the creative direction in ${result.exportPath}/ — read DIRECTION.md and tokens.json, and inspect contact-sheet.png (plus any referenced files in refs/) before proposing or building designs.`
+    ? `Follow the creative direction in ${result.exportPath}/. Read DIRECTION.md and tokens.json, and inspect ${result.files.includes('contact-sheet.png') ? 'contact-sheet.png and any referenced files in refs/' : 'any referenced files in refs/'} before proposing or building designs.`
     : '';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+    <dialog
+      ref={dialogRef}
+      className="modal-backdrop"
+      aria-labelledby="export-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        handleClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+    >
+      <div className="modal-card">
         <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
           <div>
             <div
@@ -70,6 +106,7 @@ export default function ExportModal({ board, onClose, onExported }) {
               EXPORT PACK
             </div>
             <h2
+              id="export-title"
               style={{
                 margin: 0,
                 fontFamily: 'var(--font-heading)',
@@ -92,14 +129,15 @@ export default function ExportModal({ board, onClose, onExported }) {
                   borderRadius: 6
                 }}
               >
-                ~/moodboards/{slug}/
+                ~/moodboards/{exportFolderName(board)}/
               </code>{' '}
               for any agent to read.
             </p>
           </div>
           <button
             className="circle-btn"
-            onClick={onClose}
+            onClick={handleClose}
+            disabled={exporting}
             aria-label="Close export modal"
           >
             <X size={20} />
@@ -128,6 +166,8 @@ export default function ExportModal({ board, onClose, onExported }) {
           </div>
           {rendering ? (
             <div className="code-box">Rendering annotated contact-sheet.png…</div>
+          ) : previewError ? (
+            <p role="status">The contact sheet could not render. You can still export the pack.</p>
           ) : contactSheet ? (
             <div
               style={{
@@ -197,8 +237,9 @@ export default function ExportModal({ board, onClose, onExported }) {
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <button className="btn" onClick={onClose}>
+        {error && <p role="alert">{error}</p>}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={handleClose} disabled={exporting}>
             Close
           </button>
           <button
@@ -217,6 +258,6 @@ export default function ExportModal({ board, onClose, onExported }) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Microphone,
   Stop,
   FolderOpen,
   Plus,
@@ -78,6 +77,7 @@ export default function TopBar({
           <button
             type="button"
             className={`btn btn-sm ${menuOpen ? 'btn-primary' : 'btn-ghost'}`}
+            disabled={isRecording || isTranscribing}
             onClick={() => {
               setMenuOpen((v) => !v);
               setCreating(false);
@@ -181,18 +181,14 @@ export default function TopBar({
           <span>Notes</span>
         </button>
 
-        {(isRecording || isTranscribing) && (
+        {isRecording && (
           <button
             className={`btn btn-sm btn-record ${isRecording ? 'recording' : ''}`}
-            disabled={isTranscribing || !board}
+            disabled={!board}
             onClick={onToggleRecord}
           >
-            {isRecording ? <Stop size={18} /> : <Microphone size={22} />}
-            <span>
-              {isTranscribing
-                ? 'Transcribing…'
-                : 'Stop Recording'}
-            </span>
+            <Stop size={18} />
+            <span>Stop Recording</span>
           </button>
         )}
 
