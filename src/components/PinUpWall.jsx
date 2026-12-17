@@ -1,15 +1,16 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Upload,
-  Sparkles,
-  Trash2,
+  UploadSimple,
+  Sparkle,
+  Trash,
   Play,
+  PlayFilled,
   Pause,
-  Volume2,
-  Film,
-  Image as ImageIcon,
+  SpeakerHigh,
+  FilmStrip,
+  ImageIcon,
   Bookmark
-} from 'lucide-react';
+} from './icons.jsx';
 import { mediaUrl } from '../lib/api.js';
 import { soundEngine } from '../lib/soundEngine.js';
 
@@ -50,7 +51,7 @@ function AudioPinCard({
               isFocused && isRecording ? 'pin-live-badge' : ''
             }`}
           >
-            <Volume2 size={11} />
+            <SpeakerHigh size={14} />
             <span>
               {isFocused && isRecording
                 ? 'Talking about this'
@@ -65,7 +66,7 @@ function AudioPinCard({
               onDelete(item.id);
             }}
           >
-            <Trash2 size={12} />
+            <Trash size={15} />
           </button>
         </div>
 
@@ -82,7 +83,7 @@ function AudioPinCard({
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <span className="pin-title-pill">{item.title}</span>
           <button className="audio-play-circle" type="button" aria-label="Play sound">
-            <Play size={15} fill="currentColor" style={{ marginLeft: 2 }} />
+            <PlayFilled size={18} style={{ marginLeft: 2 }} />
           </button>
         </div>
       </div>
@@ -179,7 +180,7 @@ function VideoPinCard({
 
         <div className="pin-badge-row">
           <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
-            <Film size={11} />
+            <FilmStrip size={14} />
             <span>
               {isFocused && isRecording
                 ? `Talking · ${currentTime.toFixed(1)}s`
@@ -194,7 +195,7 @@ function VideoPinCard({
               onDelete(item.id);
             }}
           >
-            <Trash2 size={12} />
+            <Trash size={15} />
           </button>
         </div>
       </div>
@@ -206,7 +207,7 @@ function VideoPinCard({
           title="Play / Pause"
           aria-label="Play or pause video"
         >
-          {playing ? <Pause size={12} /> : <Play size={12} style={{ marginLeft: 1 }} />}
+          {playing ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: 1 }} />}
         </button>
         <input
           className="pin-video-scrubber"
@@ -224,7 +225,7 @@ function VideoPinCard({
           onClick={handlePinMoment}
           title="Pin this video moment"
         >
-          <Bookmark size={10} />
+          <Bookmark size={14} />
           <span style={{ fontFamily: 'var(--font-mono)' }}>{currentTime.toFixed(1)}s</span>
         </button>
       </div>
@@ -384,7 +385,7 @@ function ImagePinCard({
 
         <div className="pin-badge-row">
           <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
-            <ImageIcon size={11} />
+            <ImageIcon size={14} />
             <span>{isFocused && isRecording ? 'Talking · drag to box' : 'Drag to box detail'}</span>
           </span>
           <button
@@ -396,7 +397,7 @@ function ImagePinCard({
               onDelete(item.id);
             }}
           >
-            <Trash2 size={12} />
+            <Trash size={15} />
           </button>
         </div>
       </div>
@@ -505,11 +506,11 @@ export default function PinUpWall({
               className="btn btn-primary"
               onClick={() => emptyFileInputRef.current?.click()}
             >
-              <Upload size={14} />
+              <UploadSimple size={18} />
               <span>Upload Files</span>
             </button>
             <button className="btn" onClick={onLoadDemo} disabled={loadingDemo}>
-              <Sparkles size={14} />
+              <Sparkle size={18} />
               <span>{loadingDemo ? 'Generating…' : 'Load Sample Board'}</span>
             </button>
           </div>

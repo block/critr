@@ -1,17 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Mic,
-  Square,
+  Microphone,
+  Stop,
   Keyboard,
   Crosshair,
   ArrowUp,
   Plus,
   X,
-  Upload,
-  Link2,
-  Sparkles,
+  UploadSimple,
+  Link,
+  Sparkle,
   ArrowRight
-} from 'lucide-react';
+} from './icons.jsx';
 
 function fmtTimer(sec) {
   const m = Math.floor(sec / 60);
@@ -144,7 +144,7 @@ export default function CritiqueBar({
           <RecordingReadout analyser={recording.analyser} startedAt={recording.startedAt} />
 
           <div className="hud-focus-pill">
-            <Crosshair size={12} />
+            <Crosshair size={15} />
             <span>
               {focusedItem ? focusedItem.title : 'Hover, box, scrub, or tap a sound'}
             </span>
@@ -155,7 +155,7 @@ export default function CritiqueBar({
             style={{ height: 36, padding: '0 15px', fontSize: 12.5 }}
             onClick={onStopRecord}
           >
-            <Square size={10} fill="currentColor" />
+            <Stop size={14} />
             <span>Finish Critique</span>
           </button>
         </div>
@@ -205,7 +205,7 @@ export default function CritiqueBar({
             className="action-tile"
             onClick={() => fileInputRef.current?.click()}
           >
-            <Upload size={18} strokeWidth={1.7} />
+            <UploadSimple size={32} />
             <span className="action-tile-label">
               Add
               <br />
@@ -218,7 +218,7 @@ export default function CritiqueBar({
             className="action-tile"
             onClick={() => setUrlOpen(true)}
           >
-            <Link2 size={18} strokeWidth={1.7} />
+            <Link size={32} />
             <span className="action-tile-label">
               Clip
               <br />
@@ -235,7 +235,7 @@ export default function CritiqueBar({
               setTrayOpen(false);
             }}
           >
-            <Sparkles size={18} strokeWidth={1.7} />
+            <Sparkle size={32} />
             <span className="action-tile-label">
               {loadingDemo ? (
                 'Loading…'
@@ -254,7 +254,7 @@ export default function CritiqueBar({
       {/* Clean inline URL clipper pill */}
       {urlOpen && (
         <form className="action-url-pop" onSubmit={handleUrlSubmit}>
-          <Link2 size={14} color="#777777" />
+          <Link size={18} color="#777777" />
           <input
             autoFocus
             className="hud-input"
@@ -269,7 +269,7 @@ export default function CritiqueBar({
             disabled={importingUrl || !urlVal.trim()}
             aria-label="Clip URL"
           >
-            <ArrowRight size={13} />
+            <ArrowRight size={16} />
           </button>
           <button
             className="circle-btn circle-btn-sm"
@@ -277,7 +277,7 @@ export default function CritiqueBar({
             onClick={() => setUrlOpen(false)}
             aria-label="Cancel URL clip"
           >
-            <X size={13} />
+            <X size={16} />
           </button>
         </form>
       )}
@@ -295,7 +295,7 @@ export default function CritiqueBar({
           title={trayOpen ? 'Close add menu' : 'Add visuals, video, or sound'}
           aria-label={trayOpen ? 'Close add menu' : 'Add media'}
         >
-          {trayOpen ? <X size={16} strokeWidth={1.8} /> : <Plus size={17} strokeWidth={1.8} />}
+          {trayOpen ? <X size={28} /> : <Plus size={28} />}
         </button>
 
         <span className="hud-divider" aria-hidden="true" />
@@ -314,7 +314,7 @@ export default function CritiqueBar({
                 title="Switch to voice critique"
                 aria-label="Switch to voice critique"
               >
-                <Mic size={14} />
+                <Microphone size={18} />
               </button>
 
               <input
@@ -335,7 +335,7 @@ export default function CritiqueBar({
                 title="Add critique note"
                 aria-label="Send note"
               >
-                <ArrowUp size={15} strokeWidth={2} />
+                <ArrowUp size={18} />
               </button>
 
               <button
@@ -345,7 +345,7 @@ export default function CritiqueBar({
                 title="Back to voice"
                 aria-label="Close text input"
               >
-                <X size={14} strokeWidth={1.8} />
+                <X size={18} />
               </button>
             </form>
           ) : (
@@ -359,7 +359,7 @@ export default function CritiqueBar({
                   onStartRecord();
                 }}
               >
-                <Mic size={14} />
+                <Microphone size={18} />
                 <span>Record Critique</span>
               </button>
 
@@ -374,7 +374,7 @@ export default function CritiqueBar({
                 title="Type a critique note instead"
                 aria-label="Type a quick critique note"
               >
-                <Keyboard size={14} />
+                <Keyboard size={18} />
               </button>
             </>
           )}
