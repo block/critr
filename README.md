@@ -36,7 +36,7 @@ curl -L -o ~/.critr/models/ggml-base.en.bin \
 
 > Existing `ggml-tiny.en.bin` installations still work. Critr prefers `ggml-base.en.bin` when both are available. You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
 >
-> **Find More** works out of the box with no API keys. Optionally set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to use an LLM for search-angle synthesis, or `ARENA_ACCESS_TOKEN` to include Are.na v3 results.
+> **Find More** works out of the box with no API keys. Optionally set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to use an LLM for search-angle synthesis. To include Are.na results, see [Add Are.na to Find More](#add-arena-to-find-more).
 
 ## Getting Started
 
@@ -54,6 +54,22 @@ For frontend hot-reload during development, run the API server and Vite dev serv
 npm start
 npm run dev
 ```
+
+### Add Are.na to Find More
+
+1. Sign in to Are.na and create a token on the [Personal Access Tokens page](https://www.are.na/developers/personal-access-tokens).
+2. If Critr is running, stop it. In a Bash or Zsh terminal, open the Critr folder and run the first command below. Paste your token and press Enter. The terminal hides the token as you paste it. Then run the second command to start Critr with the token.
+
+   ```bash
+   read -rs ARENA_ACCESS_TOKEN
+   ARENA_ACCESS_TOKEN="$ARENA_ACCESS_TOKEN" npm start
+   ```
+
+3. Open a board, select **Find More**, and use the **Auto** preset. Critr can now include Are.na references in its results.
+
+These commands set the token for that server run. Repeat step 2 when you restart Critr.
+
+If you are an agent helping with setup, share the link and commands above and let the person enter the token directly in their own terminal.
 
 ## Storage & Privacy
 
