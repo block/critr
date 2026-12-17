@@ -156,20 +156,21 @@ export default function App() {
 
   // File upload handler (used by drag/drop, + tray, and Cmd+V paste)
   const handleUploadFiles = useCallback(
-    async (files) => {
-      if (!board || !files.length) return;
-      for (const file of files) {
-        try {
-          const res = await api.uploadAssetFile(board.id, file);
-          addItems(board.id, [res.item]);
-        } catch (err) {
-          showToast(`Upload error: ${err.message}`);
-        }
-      }
-      showToast(`Added ${files.length} ${files.length === 1 ? 'item' : 'items'} to Pin-Up Wall`);
-    },
+    (files) => board && files.length && api.trackBoardUpdate(board.id, uploadFiles(files)),
     [board, showToast, addItems]
   );
+
+  async function uploadFiles(files) {
+    for (const file of files) {
+      try {
+        const res = await api.uploadAssetFile(board.id, file);
+        addItems(board.id, [res.item]);
+      } catch (err) {
+        showToast(`Upload error: ${err.message}`);
+      }
+    }
+    showToast(`Added ${files.length} ${files.length === 1 ? 'item' : 'items'} to Pin-Up Wall`);
+  }
 
   // Global Cmd+V paste support
   useEffect(() => {
@@ -186,8 +187,7 @@ export default function App() {
       const text = e.clipboardData?.getData('text')?.trim();
       if (text && /^https?:\/\/.+\.(png|jpe?g|webp|gif|mp4|webm|mp3|wav)(\?.*)?$/i.test(text)) {
         e.preventDefault();
-        api
-          .importAssetUrl(board.id, text)
+        api.trackBoardUpdate(board.id, api.importAssetUrl(board.id, text))
           .then((res) => {
             addItems(board.id, [res.item]);
             showToast('Clipped asset from clipboard URL');
@@ -226,9 +226,9 @@ export default function App() {
 
   const handleOpenExport = async () => {
     if (!board) return;
+    if (isRecording) return showToast('Stop recording before exporting.');
     try {
-      await flushBoardEdits(board.id);
-      const { board: snapshot } = await api.getBoard(board.id);
+      const snapshot = await api.getExportSnapshot(board.id, flushBoardEdits);
       setExportSnapshot(snapshot);
     } catch (error) {
       showToast(`Could not load board for export: ${error.message}`);
@@ -239,7 +239,7 @@ export default function App() {
     if (!board) return;
     setLoadingDemo(true);
     try {
-      const res = await api.loadDemoAssets(board.id);
+      const res = await api.trackBoardUpdate(board.id, api.loadDemoAssets(board.id));
       addItems(board.id, res.added);
       showToast('Loaded sample visuals, motion loop & tactile sounds');
     } catch (err) {
@@ -252,7 +252,7 @@ export default function App() {
   const handleImportUrl = async (url) => {
     if (!board) return;
     try {
-      const res = await api.importAssetUrl(board.id, url);
+      const res = await api.trackBoardUpdate(board.id, api.importAssetUrl(board.id, url));
       addItems(board.id, [res.item]);
       showToast('Clipped media onto board');
     } catch (err) {
@@ -380,6 +380,10 @@ export default function App() {
           return;
         }
 
+        await api.trackBoardUpdate(board.id, submitRecording(blob, durationMs));
+      };
+
+      async function submitRecording(blob, durationMs) {
         setIsTranscribing(true);
         try {
           const reader = new FileReader();
@@ -419,7 +423,7 @@ export default function App() {
         } finally {
           setIsTranscribing(false);
         }
-      };
+      }
 
       recorder.start(250);
       setIsRecording(true);
@@ -451,10 +455,7 @@ export default function App() {
             }
           ]
         : [];
-      const res = await api.submitCritique(board.id, {
-        text,
-        timeline
-      });
+      const res = await api.trackBoardUpdate(board.id, api.submitCritique(board.id, { text, timeline }));
       addCritique(board.id, res.critique);
       setLiveBoxes({});
       setDrawerOpen(true);

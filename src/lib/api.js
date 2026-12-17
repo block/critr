@@ -104,3 +104,27 @@ export async function exportBoard(boardId, board, contactSheetBase64) {
     })
   );
 }
+
+// Track whole operations, including audio encoding and sequential file uploads.
+const pendingUpdates = new Map();
+
+export async function trackBoardUpdate(id, operation) {
+  const pending = pendingUpdates.get(id) || new Set();
+  pendingUpdates.set(id, pending);
+  pending.add(operation);
+  try {
+    return await operation;
+  } finally {
+    pending.delete(operation);
+    if (!pending.size) pendingUpdates.delete(id);
+  }
+}
+
+export async function getExportSnapshot(id, flushEdits) {
+  while (pendingUpdates.has(id)) {
+    await Promise.all(pendingUpdates.get(id));
+  }
+  await flushEdits(id);
+  const { board } = await getBoard(id);
+  return board;
+}

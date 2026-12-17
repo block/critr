@@ -136,11 +136,12 @@ export default function DiscoverDrawer({
     setPinningIds((prev) => new Set(prev).add(cand.id));
     try {
       const targetUrl = cand.mediaUrl || cand.image;
-      const res = await api.importAssetUrl(board.id, targetUrl, cand.title || 'Discovered ref', {
+      const pin = api.importAssetUrl(board.id, targetUrl, cand.title || 'Discovered ref', {
         fallbackUrl: cand.thumbnail || cand.image,
         sourcePageUrl: cand.sourceUrl,
         swatches: cand.swatches || []
       });
+      const res = await api.trackBoardUpdate(board.id, pin);
       setPinnedIds((prev) => new Set(prev).add(cand.id));
       onPinnedItem(board.id, res.item);
       showToast(`Pinned from ${cand.sourceName || 'Discover'}`);
