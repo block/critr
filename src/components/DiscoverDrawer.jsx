@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   X,
-  RefreshCw,
+  ArrowClockwise,
   Plus,
   Check,
   ArrowRight,
-  ExternalLink,
+  ArrowSquareOut,
   SlidersHorizontal,
-  Sparkles,
-  RotateCcw,
-  Film
-} from 'lucide-react';
+  Sparkle,
+  ArrowCounterClockwise,
+  FilmStrip
+} from './icons.jsx';
 import * as api from '../lib/api.js';
 
 const SOURCE_PRESETS = [
@@ -197,7 +197,7 @@ export default function DiscoverDrawer({
             title="Pull a fresh batch"
             aria-label="Pull a fresh batch"
           >
-            <RefreshCw size={13} className={loading ? 'spin-icon' : ''} />
+            <ArrowClockwise size={16} className={loading ? 'spin-icon' : ''} />
           </button>
           <button
             type="button"
@@ -205,14 +205,14 @@ export default function DiscoverDrawer({
             onClick={onClose}
             aria-label="Close Find More"
           >
-            <X size={14} strokeWidth={1.6} />
+            <X size={18} />
           </button>
         </div>
       </div>
 
       {/* Natural steering bar */}
       <form className="discover-steer-form" onSubmit={handleSteerSubmit}>
-        <Sparkles size={13} color="var(--studio-accent)" style={{ flexShrink: 0 }} />
+        <Sparkle size={16} color="var(--studio-accent)" style={{ flexShrink: 0 }} />
         <input
           className="discover-steer-input"
           value={extraPrompt}
@@ -225,7 +225,7 @@ export default function DiscoverDrawer({
           disabled={loading}
           aria-label="Search with steering"
         >
-          <ArrowRight size={13} />
+          <ArrowRight size={16} />
         </button>
       </form>
 
@@ -253,7 +253,7 @@ export default function DiscoverDrawer({
           onClick={() => setAnglesOpen((v) => !v)}
           title="View or edit synthesized search angles"
         >
-          <SlidersHorizontal size={12} />
+          <SlidersHorizontal size={15} />
           <span>Angles</span>
         </button>
       </div>
@@ -291,7 +291,7 @@ export default function DiscoverDrawer({
                 className="discover-link-btn"
                 onClick={handleResetAngles}
               >
-                <RotateCcw size={11} />
+                <ArrowCounterClockwise size={14} />
                 <span>Reset</span>
               </button>
             )}
@@ -373,7 +373,7 @@ export default function DiscoverDrawer({
 
                     {cand.kind === 'video' && (
                       <span className="discover-kind-badge">
-                        <Film size={10} />
+                        <FilmStrip size={14} />
                         <span>Motion</span>
                       </span>
                     )}
@@ -387,12 +387,12 @@ export default function DiscoverDrawer({
                       >
                         {isPinned ? (
                           <>
-                            <Check size={12} strokeWidth={2.2} />
+                            <Check size={15} />
                             <span>Pinned</span>
                           </>
                         ) : (
                           <>
-                            <Plus size={12} strokeWidth={2.2} />
+                            <Plus size={15} />
                             <span>{isPinning ? 'Pinning…' : 'Pin'}</span>
                           </>
                         )}
@@ -406,7 +406,7 @@ export default function DiscoverDrawer({
                           title="Pass — steer away from this look"
                           aria-label="Pass"
                         >
-                          <X size={12} strokeWidth={2} />
+                          <X size={15} />
                         </button>
                       )}
                     </div>
@@ -435,7 +435,7 @@ export default function DiscoverDrawer({
                         title={`Open on ${cand.sourceName}`}
                       >
                         <span>{cand.sourceName}</span>
-                        <ExternalLink size={10} />
+                        <ArrowSquareOut size={14} />
                       </a>
                     </div>
                   </div>
@@ -456,7 +456,7 @@ export default function DiscoverDrawer({
               })
             }
           >
-            <RefreshCw size={12} />
+            <ArrowClockwise size={15} />
             <span>Pull fresh batch</span>
           </button>
         </>
@@ -476,7 +476,7 @@ export default function DiscoverDrawer({
               runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
             }}
           >
-            <RefreshCw size={12} />
+            <ArrowClockwise size={15} />
             <span>Refresh ideas</span>
           </button>
         </div>

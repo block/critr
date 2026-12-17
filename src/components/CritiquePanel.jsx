@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Trash2, FolderOutput, Compass } from 'lucide-react';
+import { X, Trash, FolderOpen, Compass } from './icons.jsx';
 
 function fmtMs(ms = 0) {
   const s = Math.floor(ms / 1000);
@@ -29,7 +29,7 @@ export default function CritiquePanel({
       <div className="drawer-head">
         <h3>Critique Timeline</h3>
         <button className="circle-btn circle-btn-sm" onClick={onClose} aria-label="Close notes">
-          <X size={14} strokeWidth={1.6} />
+          <X size={18} />
         </button>
       </div>
 
@@ -55,11 +55,11 @@ export default function CritiquePanel({
               onClick={onOpenDiscover}
               title="Pull fresh visual references matching what you liked"
             >
-              <Compass size={13} />
+              <Compass size={16} />
               <span>Find More</span>
             </button>
             <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onOpenExport}>
-              <FolderOutput size={13} />
+              <FolderOpen size={16} />
               <span>Export</span>
             </button>
           </div>
@@ -121,7 +121,7 @@ export default function CritiquePanel({
                           }}
                           aria-label="Delete note"
                         >
-                          <Trash2 size={11} />
+                          <Trash size={14} />
                         </button>
                       </div>
                     </div>

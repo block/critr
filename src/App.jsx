@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { UploadSimple } from './components/icons.jsx';
 import * as api from './lib/api.js';
 import { extractPaletteFromUrl } from './lib/palette.js';
 import { applyBoardEdit } from './lib/boardEdits.js';
@@ -586,7 +586,7 @@ export default function App() {
       {draggingFiles && (
         <div className="drop-overlay">
           <div className="drop-overlay-box">
-            <Upload size={32} color="#FAA164" strokeWidth={1.6} />
+            <UploadSimple size={38} color="#FAA164" />
             <h2
               style={{
                 margin: '12px 0 4px',
