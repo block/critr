@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import * as api from './lib/api.js';
-import { extractPaletteFromUrl, colorDistance } from './lib/palette.js';
+import { extractPaletteFromUrl } from './lib/palette.js';
+import { applyBoardEdit } from './lib/boardEdits.js';
 import TopBar from './components/TopBar.jsx';
 import PinUpWall from './components/PinUpWall.jsx';
 import CritiqueBar from './components/CritiqueBar.jsx';
@@ -9,30 +10,21 @@ import CritiquePanel from './components/CritiquePanel.jsx';
 import DiscoverDrawer from './components/DiscoverDrawer.jsx';
 import ExportModal from './components/ExportModal.jsx';
 
-function dedupeSwatches(list = [], limit = 12) {
-  const unique = [];
-  for (const hex of list) {
-    if (!hex) continue;
-    if (unique.every((u) => colorDistance(u, hex) > 28)) {
-      unique.push(hex);
-      if (unique.length >= limit) break;
-    }
-  }
-  return unique;
-}
-
 export default function App() {
   const [boards, setBoards] = useState([]);
   const [board, setBoard] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
+  const [exportSnapshot, setExportSnapshot] = useState(null);
   const [hoveredNoteItemId, setHoveredNoteItemId] = useState(null);
   const [focusedItemId, setFocusedItemId] = useState(null);
   const [liveBoxes, setLiveBoxes] = useState({});
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [toast, setToast] = useState('');
+
+  const pendingEdits = useRef(new Map());
+  const saveQueue = useRef(Promise.resolve());
 
   // Voice critique recording state
   const [isRecording, setIsRecording] = useState(false);
@@ -74,17 +66,58 @@ export default function App() {
     })();
   }, [showToast]);
 
-  // Debounced persist helper
-  const persistBoard = useCallback((nextBoard) => {
-    setBoard(nextBoard);
-    setBoards((prev) =>
-      prev.map((b) => (b.id === nextBoard.id ? { ...b, title: nextBoard.title } : b))
-    );
+  const updateActiveBoard = useCallback((id, update) => {
+    setBoard((current) => current?.id === id ? update(current) : current);
+  }, []);
+
+  const flushBoardEdits = useCallback((id) => {
+    const save = saveQueue.current.then(async () => {
+      const edits = pendingEdits.current.get(id);
+      if (!edits?.length) return;
+      pendingEdits.current.delete(id);
+      try {
+        await api.saveBoardEdits(id, edits);
+      } catch (error) {
+        pendingEdits.current.set(id, [...edits, ...(pendingEdits.current.get(id) || [])]);
+        throw error;
+      }
+    });
+    saveQueue.current = save.catch((error) => showToast(`Could not save board changes: ${error.message}`));
+    return save;
+  }, [showToast]);
+
+  const persistBoardEdit = useCallback((id, edit) => {
+    updateActiveBoard(id, (current) => applyBoardEdit(current, edit));
+    const pending = pendingEdits.current.get(id) || [];
+    const last = pending.at(-1);
+    if (edit.type === 'rename' && last?.type === 'rename') {
+      last.title = edit.title;
+    } else if (edit.type === 'edit-note' && last?.type === 'edit-note' &&
+      last.critiqueId === edit.critiqueId && last.segmentId === edit.segmentId) {
+      last.changes = { ...last.changes, ...edit.changes };
+    } else {
+      // Keep the object used by the React updater independent from the queue.
+      pending.push({ ...edit });
+    }
+    pendingEdits.current.set(id, pending);
     clearTimeout(saveTimerRef.current);
     saveTimerRef.current = setTimeout(() => {
-      api.saveBoard(nextBoard).catch(() => {});
+      for (const boardId of pendingEdits.current.keys()) flushBoardEdits(boardId);
     }, 350);
-  }, []);
+  }, [flushBoardEdits, updateActiveBoard]);
+
+  const addItems = useCallback((id, added) => {
+    updateActiveBoard(id, (current) => {
+      const ids = new Set(current.items.map((item) => item.id));
+      return { ...current, items: [...current.items, ...added.filter((item) => !ids.has(item.id))] };
+    });
+  }, [updateActiveBoard]);
+
+  const addCritique = (id, critique) => {
+    updateActiveBoard(id, (current) => current.critiques.some((entry) => entry.id === critique.id)
+      ? current
+      : { ...current, critiques: [...current.critiques, critique] });
+  };
 
   // Auto-extract color palettes for visual items that don't have swatches yet
   useEffect(() => {
@@ -105,25 +138,13 @@ export default function App() {
       }
       if (cancelled || !updates.size) return;
 
-      setBoard((cur) => {
-        if (!cur || cur.id !== board.id) return cur;
-        const nextItems = cur.items.map((it) =>
-          updates.has(it.id) ? { ...it, palette: updates.get(it.id) } : it
-        );
-        const allSwatches = dedupeSwatches(
-          [...(cur.swatches || []), ...nextItems.flatMap((it) => it.palette || [])],
-          12
-        );
-        const nextBoard = { ...cur, items: nextItems, swatches: allSwatches };
-        api.saveBoard(nextBoard).catch(() => {});
-        return nextBoard;
-      });
+      persistBoardEdit(board.id, { type: 'item-palettes', palettes: [...updates] });
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [board?.id, board?.items?.length]);
+  }, [board?.id, board?.items?.length, persistBoardEdit]);
 
   const recordTimelineEvent = useCallback((ev) => {
     if (!recStartRef.current) return;
@@ -135,22 +156,21 @@ export default function App() {
 
   // File upload handler (used by drag/drop, + tray, and Cmd+V paste)
   const handleUploadFiles = useCallback(
-    async (files) => {
-      if (!board || !files.length) return;
-      let latest = board;
-      for (const file of files) {
-        try {
-          const res = await api.uploadAssetFile(board.id, file);
-          latest = res.board;
-          setBoard(latest);
-        } catch (err) {
-          showToast(`Upload error: ${err.message}`);
-        }
-      }
-      showToast(`Added ${files.length} ${files.length === 1 ? 'item' : 'items'} to Pin-Up Wall`);
-    },
-    [board, showToast]
+    (files) => board && files.length && api.trackBoardUpdate(board.id, uploadFiles(files)),
+    [board, showToast, addItems]
   );
+
+  async function uploadFiles(files) {
+    for (const file of files) {
+      try {
+        const res = await api.uploadAssetFile(board.id, file);
+        addItems(board.id, [res.item]);
+      } catch (err) {
+        showToast(`Upload error: ${err.message}`);
+      }
+    }
+    showToast(`Added ${files.length} ${files.length === 1 ? 'item' : 'items'} to Pin-Up Wall`);
+  }
 
   // Global Cmd+V paste support
   useEffect(() => {
@@ -167,10 +187,9 @@ export default function App() {
       const text = e.clipboardData?.getData('text')?.trim();
       if (text && /^https?:\/\/.+\.(png|jpe?g|webp|gif|mp4|webm|mp3|wav)(\?.*)?$/i.test(text)) {
         e.preventDefault();
-        api
-          .importAssetUrl(board.id, text)
+        api.trackBoardUpdate(board.id, api.importAssetUrl(board.id, text))
           .then((res) => {
-            setBoard(res.board);
+            addItems(board.id, [res.item]);
             showToast('Clipped asset from clipboard URL');
           })
           .catch((err) => showToast(err.message));
@@ -178,14 +197,20 @@ export default function App() {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [board, handleUploadFiles, showToast]);
+  }, [board, handleUploadFiles, showToast, addItems]);
 
   // Board management
   const handleSelectBoard = async (id) => {
-    const { board: loaded } = await api.getBoard(id);
-    setBoard(loaded);
-    setFocusedItemId(null);
-    setLiveBoxes({});
+    try {
+      await flushBoardEdits(id);
+      const { board: loaded } = await api.getBoard(id);
+      setBoard(loaded);
+      setExportSnapshot(null);
+      setFocusedItemId(null);
+      setLiveBoxes({});
+    } catch (error) {
+      showToast(`Could not load board: ${error.message}`);
+    }
   };
 
   const handleCreateBoard = async (customName) => {
@@ -195,16 +220,27 @@ export default function App() {
     const { board: fresh } = await api.createBoard(name);
     setBoards((prev) => [{ id: fresh.id, title: fresh.title }, ...prev]);
     setBoard(fresh);
-    setExportOpen(false);
+    setExportSnapshot(null);
     showToast(`Created "${fresh.title}"`);
+  };
+
+  const handleOpenExport = async () => {
+    if (!board) return;
+    if (isRecording) return showToast('Stop recording before exporting.');
+    try {
+      const snapshot = await api.getExportSnapshot(board.id, flushBoardEdits);
+      setExportSnapshot(snapshot);
+    } catch (error) {
+      showToast(`Could not load board for export: ${error.message}`);
+    }
   };
 
   const handleLoadDemo = async () => {
     if (!board) return;
     setLoadingDemo(true);
     try {
-      const res = await api.loadDemoAssets(board.id);
-      setBoard(res.board);
+      const res = await api.trackBoardUpdate(board.id, api.loadDemoAssets(board.id));
+      addItems(board.id, res.added);
       showToast('Loaded sample visuals, motion loop & tactile sounds');
     } catch (err) {
       showToast(`Demo load failed: ${err.message}`);
@@ -216,8 +252,8 @@ export default function App() {
   const handleImportUrl = async (url) => {
     if (!board) return;
     try {
-      const res = await api.importAssetUrl(board.id, url);
-      setBoard(res.board);
+      const res = await api.trackBoardUpdate(board.id, api.importAssetUrl(board.id, url));
+      addItems(board.id, [res.item]);
       showToast('Clipped media onto board');
     } catch (err) {
       showToast(`Could not clip URL: ${err.message}`);
@@ -226,11 +262,23 @@ export default function App() {
 
   const handleDeleteItem = (itemId) => {
     if (!board) return;
-    const next = {
-      ...board,
-      items: board.items.filter((i) => i.id !== itemId)
-    };
-    persistBoard(next);
+    persistBoardEdit(board.id, { type: 'delete-item', itemId });
+  };
+
+  const handleRenameBoard = (title) => {
+    if (!board) return;
+    persistBoardEdit(board.id, { type: 'rename', title });
+    setBoards((current) => current.map((entry) => entry.id === board.id ? { ...entry, title } : entry));
+  };
+
+  const openDiscover = async () => {
+    try {
+      if (board) await flushBoardEdits(board.id);
+      setDrawerOpen(false);
+      setDiscoverOpen(true);
+    } catch {
+      // The save failure is shown by flushBoardEdits. Keep the current drawer open.
+    }
   };
 
   // Attention timeline interactions
@@ -249,13 +297,7 @@ export default function App() {
     }
     const regionSwatches = await extractPaletteFromUrl(api.mediaUrl(board.id, item.filename), 4, box);
     if (regionSwatches.length) {
-      setBoard((cur) => {
-        if (!cur) return cur;
-        const merged = dedupeSwatches([...regionSwatches, ...(cur.swatches || [])], 12);
-        const next = { ...cur, swatches: merged };
-        api.saveBoard(next).catch(() => {});
-        return next;
-      });
+      persistBoardEdit(board.id, { type: 'add-swatches', swatches: regionSwatches });
     }
     showToast(
       isRecording
@@ -338,6 +380,10 @@ export default function App() {
           return;
         }
 
+        await api.trackBoardUpdate(board.id, submitRecording(blob, durationMs));
+      };
+
+      async function submitRecording(blob, durationMs) {
         setIsTranscribing(true);
         try {
           const reader = new FileReader();
@@ -363,16 +409,10 @@ export default function App() {
           const praisedSwatches = (updatedBoard.items || [])
             .filter((it) => praisedIds.size === 0 || praisedIds.has(it.id))
             .flatMap((it) => it.palette || []);
-          const mergedSwatches = dedupeSwatches(
-            [...praisedSwatches, ...(updatedBoard.swatches || [])],
-            12
-          );
-          if (mergedSwatches.length) {
-            updatedBoard.swatches = mergedSwatches;
-            await api.saveBoard(updatedBoard);
+          addCritique(board.id, res.critique);
+          if (praisedSwatches.length) {
+            persistBoardEdit(board.id, { type: 'add-swatches', swatches: praisedSwatches });
           }
-
-          setBoard(updatedBoard);
           setLiveBoxes({});
           setDiscoverOpen(false);
           setDrawerOpen(true);
@@ -383,7 +423,7 @@ export default function App() {
         } finally {
           setIsTranscribing(false);
         }
-      };
+      }
 
       recorder.start(250);
       setIsRecording(true);
@@ -415,11 +455,8 @@ export default function App() {
             }
           ]
         : [];
-      const res = await api.submitCritique(board.id, {
-        text,
-        timeline
-      });
-      setBoard(res.board);
+      const res = await api.trackBoardUpdate(board.id, api.submitCritique(board.id, { text, timeline }));
+      addCritique(board.id, res.critique);
       setLiveBoxes({});
       setDrawerOpen(true);
       showToast('Critique note bound to board');
@@ -432,30 +469,13 @@ export default function App() {
 
   const handleUpdateSegment = (critId, segId, patch) => {
     if (!board) return;
-    const next = {
-      ...board,
-      critiques: board.critiques.map((c) =>
-        c.id !== critId
-          ? c
-          : {
-              ...c,
-              segments: c.segments.map((s) => (s.id === segId ? { ...s, ...patch } : s))
-            }
-      )
-    };
-    persistBoard(next);
+    persistBoardEdit(board.id, { type: 'edit-note', critiqueId: critId, segmentId: segId, changes: patch });
   };
 
   const handleDeleteSegment = (critId, segId) => {
     if (!board) return;
     setHoveredNoteItemId(null);
-    const next = {
-      ...board,
-      critiques: board.critiques.map((c) =>
-        c.id !== critId ? c : { ...c, segments: c.segments.filter((s) => s.id !== segId) }
-      )
-    };
-    persistBoard(next);
+    persistBoardEdit(board.id, { type: 'delete-note', critiqueId: critId, segmentId: segId });
   };
 
   const focusedItem = board?.items?.find((i) => i.id === focusedItemId) || null;
@@ -490,8 +510,8 @@ export default function App() {
           setDrawerOpen((v) => !v);
         }}
         onToggleDiscover={() => {
-          setDrawerOpen(false);
-          setDiscoverOpen((v) => !v);
+          if (discoverOpen) setDiscoverOpen(false);
+          else openDiscover();
         }}
         onSelectBoard={handleSelectBoard}
         onCreateBoard={handleCreateBoard}
@@ -501,7 +521,7 @@ export default function App() {
           if (isRecording) stopRecording();
           else startRecording();
         }}
-        onOpenExport={() => setExportOpen(true)}
+        onOpenExport={handleOpenExport}
       />
 
       <div className="studio-body">
@@ -513,7 +533,7 @@ export default function App() {
               liveBoxes={liveBoxes}
               isRecording={isRecording}
               drawerOpen={drawerOpen || discoverOpen}
-              onRenameBoard={(title) => board && persistBoard({ ...board, title })}
+              onRenameBoard={handleRenameBoard}
               onUploadFiles={handleUploadFiles}
               onLoadDemo={handleLoadDemo}
               onFocusItem={handleFocusItem}
@@ -532,11 +552,8 @@ export default function App() {
                 onFocusItemId={(id) => setFocusedItemId(id)}
                 onUpdateSegment={handleUpdateSegment}
                 onDeleteSegment={handleDeleteSegment}
-                onOpenExport={() => setExportOpen(true)}
-                onOpenDiscover={() => {
-                  setDrawerOpen(false);
-                  setDiscoverOpen(true);
-                }}
+                onOpenExport={handleOpenExport}
+                onOpenDiscover={openDiscover}
               />
             )}
 
@@ -544,7 +561,7 @@ export default function App() {
               <DiscoverDrawer
                 board={board}
                 onClose={() => setDiscoverOpen(false)}
-                onPinnedItem={(updatedBoard) => setBoard(updatedBoard)}
+                onPinnedItem={(id, item) => addItems(id, [item])}
                 showToast={showToast}
               />
             )}
@@ -567,12 +584,12 @@ export default function App() {
         )}
       </div>
 
-      {exportOpen && board && (
+      {exportSnapshot && exportSnapshot.id === board?.id && (
         <ExportModal
-          board={board}
-          onClose={() => setExportOpen(false)}
+          board={exportSnapshot}
+          onClose={() => setExportSnapshot(null)}
           onExported={(updated, pathStr) => {
-            setBoard(updated);
+            updateActiveBoard(updated.id, (current) => ({ ...current, lastExportPath: pathStr }));
             showToast(`Exported to ${pathStr}`);
           }}
         />

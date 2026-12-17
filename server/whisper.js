@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
@@ -39,7 +40,7 @@ export async function transcribeAudio(inputAudioPath, workDir) {
       `Whisper model not found at ${modelPath}. Download ggml-base.en.bin there or set WHISPER_MODEL_PATH.`
     );
   }
-  const base = path.join(workDir, `critique-${Date.now()}`);
+  const base = path.join(workDir, `critique-${randomUUID()}`);
   const wavPath = `${base}.wav`;
   const outPrefix = `${base}-out`;
 
@@ -127,7 +128,7 @@ export function classifySegment(text) {
 export function bindTimelineToSegments(segments, timeline = []) {
   const sorted = [...timeline].sort((a, b) => a.t - b.t);
 
-  return segments.flatMap(splitDirections).map((seg, idx) => {
+  return segments.flatMap(splitDirections).map((seg) => {
     const segStart = seg.startMs;
     const segEnd = Math.max(seg.endMs, segStart + 500);
     const segMid = (segStart + segEnd) / 2;
@@ -161,7 +162,7 @@ export function bindTimelineToSegments(segments, timeline = []) {
     const { stance, dimensions } = classifySegment(seg.text);
 
     return {
-      id: `seg_${Date.now().toString(36)}_${idx}`,
+      id: `seg_${randomUUID()}`,
       startMs: segStart,
       endMs: segEnd,
       text: seg.text,
