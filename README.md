@@ -55,6 +55,20 @@ npm start
 npm run dev
 ```
 
+### Development checks
+
+The client and server share TypeScript models. Vite builds the browser app, and
+`tsx` runs the local server and Node tests without a separate compilation step.
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+The test suite uses FFmpeg and a temporary loopback server. It does not require
+a Whisper model or API keys.
+
 ### Add Are.na to Find More
 
 1. Sign in to Are.na and create a token on the [Personal Access Tokens page](https://www.are.na/developers/personal-access-tokens).
