@@ -1,9 +1,9 @@
-import type { Box, Item, MediaKind } from '../src/model.ts';
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
+import fs from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import type { Box, Item, MediaKind } from '../src/model.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -23,20 +23,26 @@ const FFPROBE = resolveBin('FFPROBE_BIN', 'ffprobe');
 export function detectKind(filename = '', mime = ''): MediaKind {
   const ext = path.extname(filename).toLowerCase();
   if (mime.startsWith('video/') || ['.mp4', '.webm', '.mov', '.m4v'].includes(ext)) return 'video';
-  if (mime.startsWith('audio/') || ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac'].includes(ext)) return 'audio';
+  if (mime.startsWith('audio/') || ['.mp3', '.wav', '.m4a', '.ogg', '.aac', '.flac'].includes(ext))
+    return 'audio';
   return 'image';
 }
 
 export async function probeMedia(filePath: string) {
   try {
     const { stdout } = await execFileAsync(FFPROBE, [
-      '-v', 'error',
-      '-print_format', 'json',
+      '-v',
+      'error',
+      '-print_format',
+      'json',
       '-show_format',
       '-show_streams',
       filePath
     ]);
-    const info: { format?: { duration?: string }; streams?: { codec_type: string; duration?: string; width?: number; height?: number }[] } = JSON.parse(stdout);
+    const info: {
+      format?: { duration?: string };
+      streams?: { codec_type: string; duration?: string; width?: number; height?: number }[];
+    } = JSON.parse(stdout);
     const vStream = (info.streams || []).find((s) => s.codec_type === 'video');
     const aStream = (info.streams || []).find((s) => s.codec_type === 'audio');
     const duration = Number(info.format?.duration || vStream?.duration || aStream?.duration || 0);
@@ -54,10 +60,14 @@ export async function extractVideoPoster(videoPath: string, outPath: string) {
   try {
     await execFileAsync(FFMPEG, [
       '-y',
-      '-ss', '0.25',
-      '-i', videoPath,
-      '-frames:v', '1',
-      '-vf', 'scale=720:-2',
+      '-ss',
+      '0.25',
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      '-vf',
+      'scale=720:-2',
       outPath
     ]);
     return true;
@@ -65,9 +75,12 @@ export async function extractVideoPoster(videoPath: string, outPath: string) {
     try {
       await execFileAsync(FFMPEG, [
         '-y',
-        '-i', videoPath,
-        '-frames:v', '1',
-        '-vf', 'scale=720:-2',
+        '-i',
+        videoPath,
+        '-frames:v',
+        '1',
+        '-vf',
+        'scale=720:-2',
         outPath
       ]);
       return true;
@@ -82,10 +95,14 @@ export async function extractVideoFrame(videoPath: string, timeSec: number, outP
   try {
     await execFileAsync(FFMPEG, [
       '-y',
-      '-ss', String(safeTime.toFixed(3)),
-      '-i', videoPath,
-      '-frames:v', '1',
-      '-vf', 'scale=960:-2',
+      '-ss',
+      String(safeTime.toFixed(3)),
+      '-i',
+      videoPath,
+      '-frames:v',
+      '1',
+      '-vf',
+      'scale=960:-2',
       outPath
     ]);
     return true;
@@ -103,8 +120,10 @@ export async function cropImageRegion(imagePath: string, box: Box, outPath: stri
   try {
     await execFileAsync(FFMPEG, [
       '-y',
-      '-i', imagePath,
-      '-vf', `crop=iw*${w.toFixed(4)}:ih*${h.toFixed(4)}:iw*${x.toFixed(4)}:ih*${y.toFixed(4)}`,
+      '-i',
+      imagePath,
+      '-vf',
+      `crop=iw*${w.toFixed(4)}:ih*${h.toFixed(4)}:iw*${x.toFixed(4)}:ih*${y.toFixed(4)}`,
       outPath
     ]);
     return true;
@@ -137,8 +156,9 @@ export async function extractAudioWaveform(audioPath: string, bars = 48) {
     const peakMax = Math.max(0.05, ...peaks);
     return peaks.map((p) => Math.max(0.08, Math.round((p / peakMax) * 100) / 100));
   } catch {
-    return Array.from({ length: bars }, (_, i) =>
-      Math.round((0.25 + 0.55 * Math.abs(Math.sin(i * 0.45))) * 100) / 100
+    return Array.from(
+      { length: bars },
+      (_, i) => Math.round((0.25 + 0.55 * Math.abs(Math.sin(i * 0.45))) * 100) / 100
     );
   }
 }
@@ -296,14 +316,19 @@ write_wav(os.path.join(out_dir, 'demo-warm-chime.wav'), chime_samples)
   const videoPath = path.join(mediaDir, 'demo-spring-motion.mp4');
   await execFileAsync(FFMPEG, [
     '-y',
-    '-f', 'lavfi',
-    '-i', "color=c=0x16181c:s=480x360:d=3.2:r=30",
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=0x16181c:s=480x360:d=3.2:r=30',
     '-vf',
     "drawbox=x='180+115*sin(2*PI*t/1.6)*exp(-0.35*mod(t,1.6))':y='120+28*cos(2*PI*t/1.6)':w=110:h=110:color=0xe07a5f@0.95:t=fill," +
-    "drawbox=x='180+115*sin(2*PI*t/1.6)*exp(-0.35*mod(t,1.6))+18':y='120+28*cos(2*PI*t/1.6)+18':w=74:h=74:color=0xf4ece0@0.85:t=fill",
-    '-c:v', 'libx264',
-    '-pix_fmt', 'yuv420p',
-    '-movflags', '+faststart',
+      "drawbox=x='180+115*sin(2*PI*t/1.6)*exp(-0.35*mod(t,1.6))+18':y='120+28*cos(2*PI*t/1.6)+18':w=74:h=74:color=0xf4ece0@0.85:t=fill",
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-movflags',
+    '+faststart',
     videoPath
   ]);
 

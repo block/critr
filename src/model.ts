@@ -1,4 +1,9 @@
-export interface Box { x: number; y: number; w: number; h: number }
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 export type Stance = 'keep' | 'avoid' | 'note';
 export type MediaKind = 'image' | 'video' | 'audio';
 
@@ -24,7 +29,11 @@ export interface AttentionEvent {
   mediaTime?: number;
 }
 export type TimelineEvent = AttentionEvent & { t: number };
-export interface Transcript { startMs: number; endMs: number; text: string }
+export interface Transcript {
+  startMs: number;
+  endMs: number;
+  text: string;
+}
 export interface Segment extends Transcript {
   id: string;
   itemId: string | null;
@@ -59,8 +68,16 @@ export interface BoardSummary {
   itemCount?: number;
   critiqueCount?: number;
 }
-export interface MoveRequest { itemId: string; destinationId: string; operationId: string }
-export interface MovedPin { id: string; title: string; itemId: string }
+export interface MoveRequest {
+  itemId: string;
+  destinationId: string;
+  operationId: string;
+}
+export interface MovedPin {
+  id: string;
+  title: string;
+  itemId: string;
+}
 export interface Board extends BoardSummary {
   items: Item[];
   critiques: Critique[];
@@ -70,7 +87,11 @@ export interface Board extends BoardSummary {
   pinMoves?: Record<string, MovedPin>;
   vibe?: { swatches?: string[] };
 }
-export interface RemovedPin { item: Item; beforeId?: string; afterId?: string }
+export interface RemovedPin {
+  item: Item;
+  beforeId?: string;
+  afterId?: string;
+}
 export type NoteChanges = Partial<Pick<Segment, 'stance' | 'text'>>;
 export type BoardEdit =
   | { type: 'rename'; title: string }
@@ -81,7 +102,10 @@ export type BoardEdit =
   | { type: 'item-palettes'; palettes: [string, string[]][] }
   | { type: 'add-swatches'; swatches: string[] };
 
-export interface Recording { analyser: AnalyserNode; startedAt: number }
+export interface Recording {
+  analyser: AnalyserNode;
+  startedAt: number;
+}
 export interface RecordingDraft {
   id: string;
   boardId: string;
@@ -98,8 +122,17 @@ export interface CritiqueInput {
   durationMs?: number;
   requestId?: string;
 }
-export interface ExportResult { board: Board; exportPath: string; files: string[]; markdown: string }
-export interface ImportOptions { fallbackUrl?: string; sourcePageUrl?: string; swatches?: string[] }
+export interface ExportResult {
+  board: Board;
+  exportPath: string;
+  files: string[];
+  markdown: string;
+}
+export interface ImportOptions {
+  fallbackUrl?: string;
+  sourcePageUrl?: string;
+  swatches?: string[];
+}
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }

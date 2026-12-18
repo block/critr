@@ -1,18 +1,24 @@
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Item, Recording, RecordingDraft } from '../model.ts';
-import React, { useEffect, useRef, useState } from 'react';
 import {
-  Microphone,
-  Stop,
-  Keyboard,
-  Crosshair,
+  ArrowRight,
   ArrowUp,
-  Plus,
-  X,
-  UploadSimple,
+  Crosshair,
+  Keyboard,
   Link,
+  Microphone,
+  Plus,
   Sparkle,
-  ArrowRight
+  Stop,
+  UploadSimple,
+  X
 } from './icons.tsx';
+
+// These inputs only mount after a user opens the URL or note editor.
+function focusInput(input: HTMLInputElement | null) {
+  input?.focus();
+}
 
 function fmtTimer(sec: number) {
   const m = Math.floor(sec / 60);
@@ -40,7 +46,7 @@ function RadialMicMeter({ activeCount }: { activeCount: number }) {
         const y2 = 20 + Math.sin(angle) * outer;
         return (
           <line
-            key={i}
+            key={angle}
             x1={x1}
             y1={y1}
             x2={x2}
@@ -67,11 +73,14 @@ function RecordingReadout({ analyser, startedAt }: Recording) {
     const readMeter = () => {
       analyser.getByteFrequencyData(samples);
       const average = samples.reduce((sum, value) => sum + value, 0) / samples.length;
-      setActiveCount(Math.max(2, Math.min(meterTicks, Math.round(average / 90 * meterTicks))));
+      setActiveCount(Math.max(2, Math.min(meterTicks, Math.round((average / 90) * meterTicks))));
       frame = requestAnimationFrame(readMeter);
     };
     readMeter();
-    const timer = setInterval(() => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)), 250);
+    const timer = setInterval(
+      () => setElapsedSec(Math.floor((Date.now() - startedAt) / 1000)),
+      250
+    );
     return () => {
       cancelAnimationFrame(frame);
       clearInterval(timer);
@@ -81,9 +90,7 @@ function RecordingReadout({ analyser, startedAt }: Recording) {
   return (
     <>
       <RadialMicMeter activeCount={activeCount} />
-      <span
-        className="min-w-[38px] font-mono text-ui font-semibold tabular-nums"
-      >
+      <span className="min-w-[38px] font-mono text-ui font-semibold tabular-nums">
         {fmtTimer(elapsedSec)}
       </span>
     </>
@@ -169,12 +176,11 @@ export default function CritiqueBar({
 
           <div className="hud-focus-pill">
             <Crosshair size={15} />
-            <span>
-              {focusedItem ? focusedItem.title : 'Hover, box, scrub, or tap a sound'}
-            </span>
+            <span>{focusedItem ? focusedItem.title : 'Hover, box, scrub, or tap a sound'}</span>
           </div>
 
           <button
+            type="button"
             className="btn btn-accent h-9 px-[15px] py-0 text-control"
             onClick={onStopRecord}
           >
@@ -191,9 +197,7 @@ export default function CritiqueBar({
       <div className="director-dock-wrap">
         <div className="critique-hud px-[18px] py-0">
           <span className="rec-dot" />
-          <span className="text-ui">
-            Transcribing with local Whisper…
-          </span>
+          <span className="text-ui">Transcribing with local Whisper…</span>
         </div>
       </div>
     );
@@ -236,11 +240,7 @@ export default function CritiqueBar({
             </span>
           </button>
 
-          <button
-            type="button"
-            className="action-tile"
-            onClick={() => setUrlOpen(true)}
-          >
+          <button type="button" className="action-tile" onClick={() => setUrlOpen(true)}>
             <Link size={32} />
             <span className="font-heading text-[13.5px] leading-tight font-medium tracking-[-0.01em]">
               Clip
@@ -279,7 +279,7 @@ export default function CritiqueBar({
         <form className="action-url-pop" onSubmit={handleUrlSubmit}>
           <Link size={18} color="#777777" />
           <input
-            autoFocus
+            ref={focusInput}
             className="hud-input"
             readOnly={importingUrl}
             aria-label="Media URL"
@@ -309,8 +309,12 @@ export default function CritiqueBar({
       {failedRecording && (
         <div className="critique-hud">
           {canRetryRecording ? (
-            <button type="button" className="btn btn-sm" onClick={onRetryRecording}>Retry transcription</button>
-          ) : <span>Return to the recording’s board to retry.</span>}
+            <button type="button" className="btn btn-sm" onClick={onRetryRecording}>
+              Retry transcription
+            </button>
+          ) : (
+            <span>Return to the recording’s board to retry.</span>
+          )}
           <button type="button" className="btn btn-ghost btn-sm" onClick={onDiscardRecording}>
             Discard recording
           </button>
@@ -355,7 +359,7 @@ export default function CritiqueBar({
               </button>
 
               <input
-                autoFocus
+                ref={focusInput}
                 className="capsule-text-input"
                 value={typedText}
                 readOnly={sendingNote}

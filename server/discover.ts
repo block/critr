@@ -1,4 +1,11 @@
-import type { Angle, AngleHit, Candidate, DiscoveryOptions, DiscoveryResult, SearchHit } from '../src/discovery.ts';
+import type {
+  Angle,
+  AngleHit,
+  Candidate,
+  DiscoveryOptions,
+  DiscoveryResult,
+  SearchHit
+} from '../src/discovery.ts';
 import type { Board, Segment } from '../src/model.ts';
 
 type SearchBoard = Partial<Pick<Board, 'title' | 'description' | 'swatches' | 'items'>> & {
@@ -22,7 +29,16 @@ interface OpenverseImage {
 }
 interface WikimediaPage {
   title: string;
-  imageinfo?: { url: string; mime: string; thumburl?: string; descriptionurl?: string; width?: number; height?: number; thumbwidth?: number; thumbheight?: number }[];
+  imageinfo?: {
+    url: string;
+    mime: string;
+    thumburl?: string;
+    descriptionurl?: string;
+    width?: number;
+    height?: number;
+    thumbwidth?: number;
+    thumbheight?: number;
+  }[];
 }
 interface ArenaBlock {
   id?: number;
@@ -31,7 +47,12 @@ interface ArenaBlock {
   description?: string;
   user?: { full_name?: string };
   source?: { url?: string };
-  image?: Partial<Record<'original' | 'display' | 'large' | 'square', { url: string; width?: number; height?: number }>>;
+  image?: Partial<
+    Record<
+      'original' | 'display' | 'large' | 'square',
+      { url: string; width?: number; height?: number }
+    >
+  >;
 }
 
 import { spawn } from 'node:child_process';
@@ -53,27 +74,188 @@ const UA =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 
 const STOPWORDS = new Set([
-  'the', 'and', 'for', 'that', 'this', 'with', 'from', 'just', 'like', 'really',
-  'very', 'some', 'here', 'there', 'then', 'when', 'where', 'what', 'which', 'into',
-  'onto', 'over', 'about', 'also', 'more', 'most', 'much', 'many', 'such', 'only',
-  'even', 'still', 'both', 'each', 'same', 'other', 'different', 'kind', 'sort',
-  'thing', 'things', 'stuff', 'way', 'ways', 'part', 'overall', 'general', 'going',
-  'have', 'has', 'had', 'been', 'being', 'were', 'was', 'are', 'its', 'they', 'them',
-  'their', 'your', 'you', 'our', 'can', 'could', 'would', 'should', 'will', 'want',
-  'love', 'cool', 'good', 'great', 'nice', 'pretty', 'actually', 'okay', 'yeah',
-  'sorry', 'know', 'think', 'feel', 'feels', 'look', 'looks', 'looking', 'make',
-  'makes', 'made', 'using', 'used', 'use', 'come', 'comes', 'coming', 'create',
-  'created', 'little', 'bit', 'lot', 'all', 'one', 'two', 'three', 'these', 'those',
-  'how', 'why', 'not', 'don', 'doesn', 'didn', 'isn', 'aren', 'cant', 'wont',
-  'example', 'examples', 'version', 'play', 'mind', 'particular', 'particularly',
-  'similarly', 'especially', 'basically', 'literally', 'interesting', 'behind',
-  'front', 'top', 'around', 'across', 'between', 'while', 'through', 'well', 'too',
-  'color', 'colors', 'coloring', 'palette', 'design', 'image', 'images', 'photo',
-  'photos', 'style', 'styling', 'effect', 'effects', 'element', 'elements',
-  'background', 'detail', 'details', 'simple', 'clean', 'beautiful', 'solid',
-  'applied', 'manner', 'regular', 'non-regular', 'individuals', 'knowing', 'heads',
-  'turning', 'treats', 'stands', 'clearly', 'focuses', 'important', 'anytime',
-  'itself', 'primary', 'secondary', 'quarter', 'writing', 'tiny', 'drawn', 'highlight'
+  'the',
+  'and',
+  'for',
+  'that',
+  'this',
+  'with',
+  'from',
+  'just',
+  'like',
+  'really',
+  'very',
+  'some',
+  'here',
+  'there',
+  'then',
+  'when',
+  'where',
+  'what',
+  'which',
+  'into',
+  'onto',
+  'over',
+  'about',
+  'also',
+  'more',
+  'most',
+  'much',
+  'many',
+  'such',
+  'only',
+  'even',
+  'still',
+  'both',
+  'each',
+  'same',
+  'other',
+  'different',
+  'kind',
+  'sort',
+  'thing',
+  'things',
+  'stuff',
+  'way',
+  'ways',
+  'part',
+  'overall',
+  'general',
+  'going',
+  'have',
+  'has',
+  'had',
+  'been',
+  'being',
+  'were',
+  'was',
+  'are',
+  'its',
+  'they',
+  'them',
+  'their',
+  'your',
+  'you',
+  'our',
+  'can',
+  'could',
+  'would',
+  'should',
+  'will',
+  'want',
+  'love',
+  'cool',
+  'good',
+  'great',
+  'nice',
+  'pretty',
+  'actually',
+  'okay',
+  'yeah',
+  'sorry',
+  'know',
+  'think',
+  'feel',
+  'feels',
+  'look',
+  'looks',
+  'looking',
+  'make',
+  'makes',
+  'made',
+  'using',
+  'used',
+  'use',
+  'come',
+  'comes',
+  'coming',
+  'create',
+  'created',
+  'little',
+  'bit',
+  'lot',
+  'all',
+  'one',
+  'two',
+  'three',
+  'these',
+  'those',
+  'how',
+  'why',
+  'not',
+  'don',
+  'doesn',
+  'didn',
+  'isn',
+  'aren',
+  'cant',
+  'wont',
+  'example',
+  'examples',
+  'version',
+  'play',
+  'mind',
+  'particular',
+  'particularly',
+  'similarly',
+  'especially',
+  'basically',
+  'literally',
+  'interesting',
+  'behind',
+  'front',
+  'top',
+  'around',
+  'across',
+  'between',
+  'while',
+  'through',
+  'well',
+  'too',
+  'color',
+  'colors',
+  'coloring',
+  'palette',
+  'design',
+  'image',
+  'images',
+  'photo',
+  'photos',
+  'style',
+  'styling',
+  'effect',
+  'effects',
+  'element',
+  'elements',
+  'background',
+  'detail',
+  'details',
+  'simple',
+  'clean',
+  'beautiful',
+  'solid',
+  'applied',
+  'manner',
+  'regular',
+  'non-regular',
+  'individuals',
+  'knowing',
+  'heads',
+  'turning',
+  'treats',
+  'stands',
+  'clearly',
+  'focuses',
+  'important',
+  'anytime',
+  'itself',
+  'primary',
+  'secondary',
+  'quarter',
+  'writing',
+  'tiny',
+  'drawn',
+  'highlight'
 ]);
 
 const META_TOOL_PATTERNS = [
@@ -172,17 +354,64 @@ const DESIGN_PHRASES = [
 ];
 
 const UI_SIGNAL_WORDS = [
-  'ui', 'ux', 'button', 'buttons', 'card', 'cards', 'corner radius', 'widget',
-  'interface', 'app', 'dashboard', 'menu', 'navigation', 'dial', 'cursor',
-  'animation', 'motion', 'hover', 'interaction', 'component', 'screen', 'web',
-  'fixed width', 'grid', 'slider', 'toggle'
+  'ui',
+  'ux',
+  'button',
+  'buttons',
+  'card',
+  'cards',
+  'corner radius',
+  'widget',
+  'interface',
+  'app',
+  'dashboard',
+  'menu',
+  'navigation',
+  'dial',
+  'cursor',
+  'animation',
+  'motion',
+  'hover',
+  'interaction',
+  'component',
+  'screen',
+  'web',
+  'fixed width',
+  'grid',
+  'slider',
+  'toggle'
 ];
 
 const EDITORIAL_SIGNAL_WORDS = [
-  'collage', 'paper', 'torn', 'stamp', 'stamps', 'cut out', 'cutout', 'photo',
-  'photos', 'photography', 'print', 'poster', 'zine', 'editorial', 'hand drawn',
-  'illustration', 'paint', 'ink', 'sketch', 'texture', 'organic', 'scrapbook',
-  'magazine', 'book', 'risograph', 'mixed media', 'analog', 'film', 'art'
+  'collage',
+  'paper',
+  'torn',
+  'stamp',
+  'stamps',
+  'cut out',
+  'cutout',
+  'photo',
+  'photos',
+  'photography',
+  'print',
+  'poster',
+  'zine',
+  'editorial',
+  'hand drawn',
+  'illustration',
+  'paint',
+  'ink',
+  'sketch',
+  'texture',
+  'organic',
+  'scrapbook',
+  'magazine',
+  'book',
+  'risograph',
+  'mixed media',
+  'analog',
+  'film',
+  'art'
 ];
 
 // ---------------------------------------------------------------------------
@@ -190,7 +419,9 @@ const EDITORIAL_SIGNAL_WORDS = [
 // ---------------------------------------------------------------------------
 
 function hexToRgb(hex: string) {
-  const clean = String(hex || '').replace('#', '').trim();
+  const clean = String(hex || '')
+    .replace('#', '')
+    .trim();
   if (clean.length !== 6) return null;
   const num = parseInt(clean, 16);
   if (Number.isNaN(num)) return null;
@@ -201,7 +432,11 @@ function rgbToHex(r: number, g: number, b: number) {
   return (
     '#' +
     [r, g, b]
-      .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+      .map((v) =>
+        Math.max(0, Math.min(255, Math.round(v)))
+          .toString(16)
+          .padStart(2, '0')
+      )
       .join('')
       .toUpperCase()
   );
@@ -217,7 +452,7 @@ function rgbToHsl(r: number, g: number, b: number) {
   if (max === min) return { h: 0, s: 0, l };
   const d = max - min;
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-  let h;
+  let h: number;
   switch (max) {
     case rn:
       h = (gn - bn) / d + (gn < bn ? 6 : 0);
@@ -238,9 +473,7 @@ function perceptualDistance(c1: RGB | null, c2: RGB | null) {
   const dr = c1.r - c2.r;
   const dg = c1.g - c2.g;
   const db = c1.b - c2.b;
-  return Math.sqrt(
-    (2 + rmean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rmean) / 256) * db * db
-  );
+  return Math.sqrt((2 + rmean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rmean) / 256) * db * db);
 }
 
 function describeHexColor(hex: string) {
@@ -359,10 +592,7 @@ function detectDomainMode(board: SearchBoard, positiveTexts: string[]) {
 }
 
 function collectBoardSwatches(board: SearchBoard) {
-  const raw = [
-    ...(board.swatches || []),
-    ...(board.items || []).flatMap((it) => it.palette || [])
-  ];
+  const raw = [...(board.swatches || []), ...(board.items || []).flatMap((it) => it.palette || [])];
   const unique: string[] = [];
   for (const hex of raw) {
     const rgb = hexToRgb(hex);
@@ -398,7 +628,10 @@ function cleanQuery(parts: string[] = [], maxWords = 6) {
   return words.join(' ');
 }
 
-function buildHeuristicAngles(board: SearchBoard, { extraPrompt = '', passedNotes = [] }: DiscoveryOptions = {}) {
+function buildHeuristicAngles(
+  board: SearchBoard,
+  { extraPrompt = '', passedNotes = [] }: DiscoveryOptions = {}
+) {
   const segments = (board.critiques || []).flatMap((c) => c.segments || []);
 
   const positiveTexts = [];
@@ -418,7 +651,8 @@ function buildHeuristicAngles(board: SearchBoard, { extraPrompt = '', passedNote
     ...positiveTexts,
     extraPrompt
   ]);
-  const { phraseHits: avoidPhrases, extraTokens: avoidTokens } = extractConceptsFromText(avoidTexts);
+  const { phraseHits: avoidPhrases, extraTokens: avoidTokens } =
+    extractConceptsFromText(avoidTexts);
   const mode = detectDomainMode(board, positiveTexts);
 
   const titleToken =
@@ -435,7 +669,11 @@ function buildHeuristicAngles(board: SearchBoard, { extraPrompt = '', passedNote
   const secondAnchor =
     mode === 'ui' ? 'interface design' : mode === 'editorial' ? 'mixed media art' : 'art direction';
   const thirdAnchor =
-    mode === 'ui' ? 'product design' : mode === 'editorial' ? 'graphic design poster' : 'creative direction';
+    mode === 'ui'
+      ? 'product design'
+      : mode === 'editorial'
+        ? 'graphic design poster'
+        : 'creative direction';
 
   const g1 = pick([0, 1]);
   const g2 = pick([2, 3]);
@@ -500,7 +738,11 @@ function buildHeuristicAngles(board: SearchBoard, { extraPrompt = '', passedNote
 }
 
 // Optional LLM synthesis when OPENAI_API_KEY or ANTHROPIC_API_KEY is configured
-async function maybeSynthesizeWithLLM(board: SearchBoard, baseSynthesis: ReturnType<typeof buildHeuristicAngles>, extraPrompt = ''): Promise<Angle[] | null> {
+async function maybeSynthesizeWithLLM(
+  board: SearchBoard,
+  baseSynthesis: ReturnType<typeof buildHeuristicAngles>,
+  extraPrompt = ''
+): Promise<Angle[] | null> {
   const openaiKey = process.env.OPENAI_API_KEY;
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
   if (!openaiKey && !anthropicKey) return null;
@@ -579,7 +821,9 @@ async function maybeSynthesizeWithLLM(board: SearchBoard, baseSynthesis: ReturnT
       .map((a, idx) => ({
         id: `angle_llm_${idx}`,
         label: String(a.label || `Angle ${idx + 1}`).slice(0, 32),
-        query: String(a.query || '').trim().slice(0, 70),
+        query: String(a.query || '')
+          .trim()
+          .slice(0, 70),
         rationale: String(a.rationale || '').slice(0, 90)
       }))
       .filter((a) => a.query.length >= 3);
@@ -676,7 +920,7 @@ async function fetchCosmosElements(query: string, maxResults = 16): Promise<Sear
 
         const isVideo = media.__typename === 'Video' || Boolean(media.mux?.mp4Url);
         const rawImage = isVideo ? media.thumbnail?.url : media.url;
-        if (!rawImage || !rawImage.startsWith('http')) continue;
+        if (!rawImage?.startsWith('http')) continue;
 
         const width = Number(media.width || 0);
         const height = Number(media.height || 0);
@@ -691,8 +935,8 @@ async function fetchCosmosElements(query: string, maxResults = 16): Promise<Sear
         const title = caption
           ? caption.slice(0, 96)
           : author
-          ? `Curated ref by ${author}`
-          : 'Cosmos reference';
+            ? `Curated ref by ${author}`
+            : 'Cosmos reference';
 
         const cleanBase = rawImage.split('?')[0];
         const image = `${cleanBase}?format=webp`;
@@ -706,7 +950,8 @@ async function fetchCosmosElements(query: string, maxResults = 16): Promise<Sear
           image: isVideo ? thumbnail : image,
           mediaUrl: isVideo && media.mux?.mp4Url ? media.mux.mp4Url : image,
           thumbnail,
-          sourceUrl: el.shareUrl || (el.id ? `https://www.cosmos.so/e/${el.id}` : 'https://www.cosmos.so'),
+          sourceUrl:
+            el.shareUrl || (el.id ? `https://www.cosmos.so/e/${el.id}` : 'https://www.cosmos.so'),
           originUrl: el.source?.url || null,
           sourceDomain: 'cosmos.so',
           sourceName: 'Cosmos',
@@ -742,7 +987,9 @@ async function fetchOpenverseImages(query: string, maxResults = 12): Promise<Sea
       .filter((r) => r.url && (!r.width || r.width >= 300) && (!r.height || r.height >= 240))
       .map((r) => ({
         title: r.title || 'Openverse image',
-        caption: [r.title, ...(r.tags || []).map((t) => t.name).slice(0, 6)].filter(Boolean).join(', '),
+        caption: [r.title, ...(r.tags || []).map((t) => t.name).slice(0, 6)]
+          .filter(Boolean)
+          .join(', '),
         author: r.creator || '',
         kind: 'image',
         image: r.url,
@@ -781,7 +1028,7 @@ async function fetchWikimediaImages(query: string, maxResults = 8): Promise<Sear
     const hits: SearchHit[] = [];
     for (const p of pages) {
       const info = p.imageinfo?.[0];
-      if (!info || !info.mime?.startsWith('image/') || info.mime.includes('svg')) continue;
+      if (!info?.mime?.startsWith('image/') || info.mime.includes('svg')) continue;
       if ((info.width || 0) < 300 || (info.height || 0) < 240) continue;
       const cleanTitle = String(p.title || '')
         .replace(/^File:/i, '')
@@ -833,7 +1080,7 @@ async function fetchArenaV3Images(query: string, maxResults = 10): Promise<Searc
     return blocks
       .filter((b) => b.image?.original?.url || b.image?.display?.url || b.image?.large?.url)
       .map((b): SearchHit => {
-        const img = b.image?.original?.url || b.image?.large?.url || b.image?.display?.url || "";
+        const img = b.image?.original?.url || b.image?.large?.url || b.image?.display?.url || '';
         const thumb = b.image?.display?.url || b.image?.square?.url || img;
         return {
           title: b.title || b.generated_title || 'Are.na block',
@@ -858,39 +1105,55 @@ async function fetchArenaV3Images(query: string, maxResults = 10): Promise<Searc
   }
 }
 
-async function fetchForAngle(angle: Angle, { mode, sourcePreset, search }: { mode: string; sourcePreset: string; search: Search }) {
+async function fetchForAngle(
+  angle: Angle,
+  { mode, sourcePreset, search }: { mode: string; sourcePreset: string; search: Search }
+) {
   const baseQuery = angle.query.trim().replace(/\s+/g, ' ');
   const scopeQuery = (query: string) => {
-    if (sourcePreset === 'ui' && !/\b(ui|interface|app|product)\b/i.test(query)) return query + ' ui';
+    if (sourcePreset === 'ui' && !/\b(ui|interface|app|product)\b/i.test(query))
+      return `${query} ui`;
     if (sourcePreset === 'editorial' && !/\b(editorial|collage|print|poster|art)\b/i.test(query)) {
-      return query + ' editorial';
+      return `${query} editorial`;
     }
     return query;
   };
   let providers: [Provider, number][];
   if (sourcePreset === 'openverse') {
-    providers = [[fetchOpenverseImages, 12], [fetchWikimediaImages, 6]];
+    providers = [
+      [fetchOpenverseImages, 12],
+      [fetchWikimediaImages, 6]
+    ];
   } else if (sourcePreset === 'cosmos') {
     providers = [[fetchCosmosElements, 16]];
   } else {
     providers = [[fetchCosmosElements, 14]];
     if (process.env.ARENA_ACCESS_TOKEN) providers.push([fetchArenaV3Images, 8]);
-    if (mode === 'editorial' || sourcePreset === 'editorial') providers.push([fetchOpenverseImages, 5]);
+    if (mode === 'editorial' || sourcePreset === 'editorial')
+      providers.push([fetchOpenverseImages, 5]);
   }
 
   const query = scopeQuery(baseQuery);
-  const batches = await Promise.all(providers.map(([provider, count]) => search(provider, query, count)));
+  const batches = await Promise.all(
+    providers.map(([provider, count]) => search(provider, query, count))
+  );
   const hits = batches.flat();
 
   if (hits.length < 4) {
     const shorter = scopeQuery(baseQuery.split(' ').slice(0, 3).join(' '));
-    const fallback: [Provider, number][] = sourcePreset === 'openverse' || sourcePreset === 'cosmos'
-      ? providers
-      : [[fetchCosmosElements, 10], [fetchOpenverseImages, 6]];
-    const fresh = fallback.filter(([provider]) =>
-      shorter !== query || !providers.some(([primary]) => primary === provider)
+    const fallback: [Provider, number][] =
+      sourcePreset === 'openverse' || sourcePreset === 'cosmos'
+        ? providers
+        : [
+            [fetchCosmosElements, 10],
+            [fetchOpenverseImages, 6]
+          ];
+    const fresh = fallback.filter(
+      ([provider]) => shorter !== query || !providers.some(([primary]) => primary === provider)
     );
-    const extra = await Promise.all(fresh.map(([provider, count]) => search(provider, shorter, count)));
+    const extra = await Promise.all(
+      fresh.map(([provider, count]) => search(provider, shorter, count))
+    );
     hits.push(...extra.flat());
   }
 
@@ -906,12 +1169,18 @@ function extractPaletteFromBuffer(buf: Buffer): Promise<string[]> {
     const proc = spawn(
       FFMPEG,
       [
-        '-loglevel', 'error',
-        '-i', 'pipe:0',
-        '-vf', 'scale=16:16:flags=area',
-        '-frames:v', '1',
-        '-f', 'rawvideo',
-        '-pix_fmt', 'rgb24',
+        '-loglevel',
+        'error',
+        '-i',
+        'pipe:0',
+        '-vf',
+        'scale=16:16:flags=area',
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgb24',
         'pipe:1'
       ],
       { stdio: ['pipe', 'pipe', 'ignore'] }
@@ -998,7 +1267,11 @@ async function sampleCandidatePalette(candidate: SearchHit) {
   }
 }
 
-async function runPool<T, R>(items: T[], concurrency: number, fn: (item: T, index: number) => Promise<R>) {
+async function runPool<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T, index: number) => Promise<R>
+) {
   const results = new Array<R>(items.length);
   let idx = 0;
   async function worker() {
@@ -1007,9 +1280,7 @@ async function runPool<T, R>(items: T[], concurrency: number, fn: (item: T, inde
       results[cur] = await fn(items[cur], cur);
     }
   }
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, items.length) }, () => worker())
-  );
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
   return results;
 }
 
@@ -1065,14 +1336,17 @@ function scoreMetadata(cand: SearchHit, keepConcepts: string[], avoidTerms: stri
   return { score, matchedConcepts };
 }
 
-function rerankAndSelect(candidates: (RankedHit & { swatches: string[] })[], { boardSwatches, limit }: { boardSwatches: string[]; limit: number }): Candidate[] {
+function rerankAndSelect(
+  candidates: (RankedHit & { swatches: string[] })[],
+  { boardSwatches, limit }: { boardSwatches: string[]; limit: number }
+): Candidate[] {
   const scored = candidates.map(({ metadata, ...cand }) => {
     const paletteScore = computePaletteHarmony(cand.swatches, boardSwatches);
     const { score, matchedConcepts } = metadata;
 
     // Crisp human-readable reason line
     const topColors = summarizePalette(cand.swatches).slice(0, 2).join(' + ');
-    let reason;
+    let reason: string;
     if (matchedConcepts.length && paletteScore >= 30) {
       reason = `${matchedConcepts[0]} + palette match`;
     } else if (matchedConcepts.length) {
@@ -1097,7 +1371,11 @@ function rerankAndSelect(candidates: (RankedHit & { swatches: string[] })[], { b
   return selectAcrossAngles(scored, limit);
 }
 
-function selectAcrossAngles<T extends AngleHit>(items: T[], limit: number, score?: (item: T) => number) {
+function selectAcrossAngles<T extends AngleHit>(
+  items: T[],
+  limit: number,
+  score?: (item: T) => number
+) {
   const byAngle = new Map<string, T[]>();
   for (const item of items) {
     const key = item.angleId || 'default';
@@ -1125,7 +1403,10 @@ function selectAcrossAngles<T extends AngleHit>(items: T[], limit: number, score
 // Public entry point
 // ---------------------------------------------------------------------------
 
-export async function discoverReferences(board: SearchBoard, options: DiscoveryOptions = {}): Promise<DiscoveryResult> {
+export async function discoverReferences(
+  board: SearchBoard,
+  options: DiscoveryOptions = {}
+): Promise<DiscoveryResult> {
   const {
     customAngles = null,
     extraPrompt = '',
@@ -1153,7 +1434,7 @@ export async function discoverReferences(board: SearchBoard, options: DiscoveryO
     synthesizedBy = 'custom';
   } else {
     const llmAngles = await maybeSynthesizeWithLLM(board, synthesis, extraPrompt);
-    if (llmAngles && llmAngles.length) {
+    if (llmAngles?.length) {
       angles = llmAngles;
       synthesizedBy = 'llm';
     } else {
@@ -1162,10 +1443,9 @@ export async function discoverReferences(board: SearchBoard, options: DiscoveryO
   }
 
   const seenUrls = new Set(
-    [
-      ...(board.items || []).map((i) => i.sourceUrl).filter(Boolean),
-      ...excludeUrls
-    ].map((u) => String(u).split('?')[0].toLowerCase())
+    [...(board.items || []).map((i) => i.sourceUrl).filter(Boolean), ...excludeUrls].map((u) =>
+      String(u).split('?')[0].toLowerCase()
+    )
   );
 
   const requests = new Map<string, Promise<SearchHit[]>>();
@@ -1183,8 +1463,12 @@ export async function discoverReferences(board: SearchBoard, options: DiscoveryO
   // Give each angle a chance to claim shared hits before the shortlist.
   const hits = selectAcrossAngles(rawBatches.flat(), Infinity);
   for (const hit of hits) {
-    const normImg = String(hit.image || '').split('?')[0].toLowerCase();
-    const normPage = String(hit.sourceUrl || '').split('?')[0].toLowerCase();
+    const normImg = String(hit.image || '')
+      .split('?')[0]
+      .toLowerCase();
+    const normPage = String(hit.sourceUrl || '')
+      .split('?')[0]
+      .toLowerCase();
     if (!normImg || seenUrls.has(normImg) || (normPage && seenUrls.has(normPage))) continue;
     seenUrls.add(normImg);
     if (normPage) seenUrls.add(normPage);
@@ -1197,7 +1481,10 @@ export async function discoverReferences(board: SearchBoard, options: DiscoveryO
   const budget = Math.min(28, Math.ceil(limit * 1.5));
   const pool = selectAcrossAngles(unique, budget, (hit) => hit.metadata.score);
   const palettes = await runPool(pool, 8, sampleCandidatePalette);
-  const enriched = pool.map((candidate, index) => ({ ...candidate, swatches: palettes[index] || [] }));
+  const enriched = pool.map((candidate, index) => ({
+    ...candidate,
+    swatches: palettes[index] || []
+  }));
   const candidates = rerankAndSelect(enriched, { boardSwatches: synthesis.swatches, limit });
 
   return {

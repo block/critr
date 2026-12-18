@@ -1,19 +1,20 @@
-import { errorMessage, type Board, type Item } from '../model.ts';
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Angle, Candidate, DiscoveryResult } from '../discovery.ts';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import * as api from '../lib/api.ts';
+import { type Board, errorMessage, type Item } from '../model.ts';
 import {
-  X,
   ArrowClockwise,
-  Plus,
-  Check,
+  ArrowCounterClockwise,
   ArrowRight,
   ArrowSquareOut,
+  Check,
+  FilmStrip,
+  Plus,
   SlidersHorizontal,
   Sparkle,
-  ArrowCounterClockwise,
-  FilmStrip
+  X
 } from './icons.tsx';
-import * as api from '../lib/api.ts';
 
 const SOURCE_PRESETS = [
   { id: 'auto', label: 'Auto' },
@@ -57,7 +58,12 @@ export default function DiscoverDrawer({
       steer = extraPrompt,
       customAngles = null,
       freshBatch = false
-    }: { preset?: string; steer?: string; customAngles?: Angle[] | null; freshBatch?: boolean } = {}) => {
+    }: {
+      preset?: string;
+      steer?: string;
+      customAngles?: Angle[] | null;
+      freshBatch?: boolean;
+    } = {}) => {
       if (!board?.id) return;
       setLoading(true);
       setError('');
@@ -105,7 +111,12 @@ export default function DiscoverDrawer({
   const handleSteerSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAnglesEdited(false);
-    runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
+    runDiscover({
+      preset: sourcePreset,
+      steer: extraPrompt,
+      customAngles: null,
+      freshBatch: false
+    });
   };
 
   const handlePresetChange = (presetId: string) => {
@@ -120,9 +131,7 @@ export default function DiscoverDrawer({
 
   const handleAngleChange = (idx: number, nextQuery: string) => {
     setAnglesEdited(true);
-    setAngles((prev) =>
-      prev.map((a, i) => (i === idx ? { ...a, query: nextQuery } : a))
-    );
+    setAngles((prev) => prev.map((a, i) => (i === idx ? { ...a, query: nextQuery } : a)));
   };
 
   const handleApplyAngles = (e: React.FormEvent) => {
@@ -137,7 +146,12 @@ export default function DiscoverDrawer({
 
   const handleResetAngles = () => {
     setAnglesEdited(false);
-    runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
+    runDiscover({
+      preset: sourcePreset,
+      steer: extraPrompt,
+      customAngles: null,
+      freshBatch: false
+    });
   };
 
   const handlePin = async (cand: Candidate) => {
@@ -240,7 +254,11 @@ export default function DiscoverDrawer({
 
       {/* Curated source preset pills + angle editor toggle */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex flex-nowrap items-center gap-[3px]" role="tablist" aria-label="Reference source">
+        <div
+          className="flex flex-nowrap items-center gap-[3px]"
+          role="tablist"
+          aria-label="Reference source"
+        >
           {SOURCE_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -291,15 +309,14 @@ export default function DiscoverDrawer({
 
       {/* Editable synthesized search angles */}
       {anglesOpen && angles.length > 0 && (
-        <form className="flex flex-col gap-2 rounded-inner border border-solid border-hairline bg-white p-3" onSubmit={handleApplyAngles}>
+        <form
+          className="flex flex-col gap-2 rounded-inner border border-solid border-hairline bg-white p-3"
+          onSubmit={handleApplyAngles}
+        >
           <div className="flex items-center justify-between text-detail font-semibold tracking-[0.04em] text-muted uppercase">
             <span>Synthesized Search Angles</span>
             {anglesEdited && (
-              <button
-                type="button"
-                className="discover-link-btn"
-                onClick={handleResetAngles}
-              >
+              <button type="button" className="discover-link-btn" onClick={handleResetAngles}>
                 <ArrowCounterClockwise size={14} />
                 <span>Reset</span>
               </button>
@@ -315,11 +332,7 @@ export default function DiscoverDrawer({
               />
             </div>
           ))}
-          <button
-            type="submit"
-            className="btn btn-primary btn-sm mt-1 self-end"
-            disabled={loading}
-          >
+          <button type="submit" className="btn btn-primary btn-sm mt-1 self-end" disabled={loading}>
             <span>Re-run angles</span>
           </button>
         </form>
@@ -347,11 +360,9 @@ export default function DiscoverDrawer({
             <span>Synthesizing angles & palette-ranking references…</span>
           </div>
           <div className="columns-2 gap-x-[11px]">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div
-                key={i}
-                className="discover-skeleton h-[156px] even:h-[196px]"
-              />
+            {Array.from({ length: 6 }, (_, slot) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: The loading skeleton has six fixed positions and no data identity.
+              <div key={slot} className="discover-skeleton h-[156px] even:h-[196px]" />
             ))}
           </div>
         </div>
@@ -473,14 +484,20 @@ export default function DiscoverDrawer({
       {!loading && !error && result && candidates.length === 0 && (
         <div className="flex flex-col items-center gap-2.5 rounded-inner border border-solid border-hairline bg-white px-3.5 py-[18px] text-center text-control text-muted">
           <p className="m-0">
-            No fresh hits left in this batch. Try pulling another batch or steering with a few keywords above.
+            No fresh hits left in this batch. Try pulling another batch or steering with a few
+            keywords above.
           </p>
           <button
             type="button"
             className="btn btn-primary btn-sm"
             onClick={() => {
               seenUrlsRef.current = new Set<string>();
-              runDiscover({ preset: sourcePreset, steer: extraPrompt, customAngles: null, freshBatch: false });
+              runDiscover({
+                preset: sourcePreset,
+                steer: extraPrompt,
+                customAngles: null,
+                freshBatch: false
+              });
             }}
           >
             <ArrowClockwise size={15} />

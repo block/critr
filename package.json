@@ -9,7 +9,11 @@
     "build": "vite build",
     "start": "tsx server/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test server/*.test.ts"
+    "test": "tsx --test server/*.test.ts",
+    "lint": "biome lint . --error-on-warnings",
+    "format": "biome format --write .",
+    "check": "biome check . --error-on-warnings && npm run typecheck",
+    "check:fix": "biome check --write ."
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -17,6 +21,7 @@
     "tsx": "^4.23.16"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^20.19.43",
     "@types/react": "^19.3.4",

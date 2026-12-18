@@ -61,10 +61,12 @@ The client and server share TypeScript models. Vite builds the browser app, and
 `tsx` runs the local server and Node tests without a separate compilation step.
 
 ```bash
-npm run typecheck
+npm run check
 npm test
 npm run build
 ```
+
+`npm run check` runs Biome formatting, import, and lint checks followed by strict TypeScript checking. Run `npm run check:fix` to apply safe fixes, `npm run format` for formatting alone, or `npm run lint` for linting alone.
 
 The test suite uses FFmpeg and a temporary loopback server. It does not require
 a Whisper model or API keys.

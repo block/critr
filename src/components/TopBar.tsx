@@ -1,15 +1,11 @@
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Board, BoardSummary } from '../model.ts';
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Stop,
-  FolderOpen,
-  Plus,
-  Chat,
-  CaretDown,
-  Stack,
-  ArrowRight,
-  Compass
-} from './icons.tsx';
+import { ArrowRight, CaretDown, Chat, Compass, FolderOpen, Plus, Stack, Stop } from './icons.tsx';
+
+function focusBoardName(input: HTMLInputElement | null) {
+  input?.focus();
+}
 
 interface TopBarProps {
   boards: BoardSummary[];
@@ -112,7 +108,9 @@ export default function TopBar({
 
           {menuOpen && (
             <div className="boards-popover" role="menu">
-              <div className="px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-subtle uppercase">Your Boards</div>
+              <div className="px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-subtle uppercase">
+                Your Boards
+              </div>
               <div className="flex max-h-[220px] flex-col gap-0.5 overflow-y-auto">
                 {boards.map((b) => {
                   const isCurrent = b.id === board?.id;
@@ -126,11 +124,7 @@ export default function TopBar({
                         setMenuOpen(false);
                       }}
                     >
-                      <span
-                        className="truncate"
-                      >
-                        {b.title || 'Untitled'}
-                      </span>
+                      <span className="truncate">{b.title || 'Untitled'}</span>
                       {isCurrent && <span className="size-1.5 shrink-0 rounded-[50%] bg-accent" />}
                     </button>
                   );
@@ -142,7 +136,7 @@ export default function TopBar({
               {creating ? (
                 <form className="flex items-center gap-1.5 p-0.5" onSubmit={handleCreateSubmit}>
                   <input
-                    autoFocus
+                    ref={focusBoardName}
                     className="field-input px-[11px] py-1.5 text-control"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
@@ -158,11 +152,7 @@ export default function TopBar({
                   </button>
                 </form>
               ) : (
-                <button
-                  type="button"
-                  className="boards-new-btn"
-                  onClick={() => setCreating(true)}
-                >
+                <button type="button" className="boards-new-btn" onClick={() => setCreating(true)}>
                   <Plus size={18} />
                   <span>New board</span>
                 </button>
@@ -172,6 +162,7 @@ export default function TopBar({
         </div>
 
         <button
+          type="button"
           className={`btn btn-sm ${discoverOpen ? 'btn-primary' : 'btn-ghost'}`}
           disabled={!board}
           onClick={onToggleDiscover}
@@ -182,6 +173,7 @@ export default function TopBar({
         </button>
 
         <button
+          type="button"
           className={`btn btn-sm ${drawerOpen ? 'btn-primary' : 'btn-ghost'}`}
           onClick={onToggleDrawer}
           title="Toggle critique timeline"
@@ -192,6 +184,7 @@ export default function TopBar({
 
         {isRecording && (
           <button
+            type="button"
             className={`btn btn-sm btn-record ${isRecording ? 'recording' : ''}`}
             disabled={!board}
             onClick={onToggleRecord}
@@ -202,6 +195,7 @@ export default function TopBar({
         )}
 
         <button
+          type="button"
           className="btn btn-primary btn-sm"
           disabled={!board}
           onClick={onOpenExport}

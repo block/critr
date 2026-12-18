@@ -1,5 +1,16 @@
-import type { Board, BoardEdit, BoardSummary, Critique, CritiqueInput, ExportResult, ImportOptions, Item, MovedPin } from '../model.ts';
 import type { DiscoveryOptions, DiscoveryResult } from '../discovery.ts';
+import type {
+  Board,
+  BoardEdit,
+  BoardSummary,
+  Critique,
+  CritiqueInput,
+  ExportResult,
+  ImportOptions,
+  Item,
+  MovedPin
+} from '../model.ts';
+
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 async function handle<T>(res: Response): Promise<T> {
@@ -31,7 +42,10 @@ export async function getBoard(id: string): Promise<{ board: Board }> {
   return handle(await fetch(`/api/boards/${encodeURIComponent(id)}`));
 }
 
-export async function saveBoardEdits(boardId: string, edits: BoardEdit[]): Promise<{ updatedAt: number }> {
+export async function saveBoardEdits(
+  boardId: string,
+  edits: BoardEdit[]
+): Promise<{ updatedAt: number }> {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}`, {
       method: 'PATCH',
@@ -42,26 +56,33 @@ export async function saveBoardEdits(boardId: string, edits: BoardEdit[]): Promi
 }
 
 export async function deleteBoard(id: string): Promise<{ ok: boolean }> {
-  return handle(
-    await fetch(`/api/boards/${encodeURIComponent(id)}`, { method: 'DELETE' })
-  );
+  return handle(await fetch(`/api/boards/${encodeURIComponent(id)}`, { method: 'DELETE' }));
 }
 
-export async function moveItem(boardId: string, itemId: string, destinationId: string, operationId: string): Promise<{ moved: MovedPin }> {
-  return handle(await fetch(`/api/boards/${encodeURIComponent(boardId)}/move-item`, {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ itemId, destinationId, operationId })
-  }));
+export async function moveItem(
+  boardId: string,
+  itemId: string,
+  destinationId: string,
+  operationId: string
+): Promise<{ moved: MovedPin }> {
+  return handle(
+    await fetch(`/api/boards/${encodeURIComponent(boardId)}/move-item`, {
+      method: 'POST',
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ itemId, destinationId, operationId })
+    })
+  );
 }
 
 export async function loadDemoAssets(boardId: string): Promise<{ board: Board; added: Item[] }> {
-  return handle(
-    await fetch(`/api/boards/${encodeURIComponent(boardId)}/demo`, { method: 'POST' })
-  );
+  return handle(await fetch(`/api/boards/${encodeURIComponent(boardId)}/demo`, { method: 'POST' }));
 }
 
-export async function uploadAssetFile(boardId: string, file: File, title?: string): Promise<{ item: Item; board: Board }> {
+export async function uploadAssetFile(
+  boardId: string,
+  file: File,
+  title?: string
+): Promise<{ item: Item; board: Board }> {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/assets`, {
       method: 'POST',
@@ -75,7 +96,12 @@ export async function uploadAssetFile(boardId: string, file: File, title?: strin
   );
 }
 
-export async function importAssetUrl(boardId: string, url: string, title = '', extra: ImportOptions = {}): Promise<{ item: Item; board: Board }> {
+export async function importAssetUrl(
+  boardId: string,
+  url: string,
+  title = '',
+  extra: ImportOptions = {}
+): Promise<{ item: Item; board: Board }> {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/assets-url`, {
       method: 'POST',
@@ -85,7 +111,10 @@ export async function importAssetUrl(boardId: string, url: string, title = '', e
   );
 }
 
-export async function discoverBoardReferences(boardId: string, payload: DiscoveryOptions): Promise<DiscoveryResult> {
+export async function discoverBoardReferences(
+  boardId: string,
+  payload: DiscoveryOptions
+): Promise<DiscoveryResult> {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/discover`, {
       method: 'POST',
@@ -95,7 +124,10 @@ export async function discoverBoardReferences(boardId: string, payload: Discover
   );
 }
 
-export async function submitCritique(boardId: string, payload: CritiqueInput): Promise<{ critique: Critique; board: Board }> {
+export async function submitCritique(
+  boardId: string,
+  payload: CritiqueInput
+): Promise<{ critique: Critique; board: Board }> {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/critiques`, {
       method: 'POST',
@@ -105,7 +137,11 @@ export async function submitCritique(boardId: string, payload: CritiqueInput): P
   );
 }
 
-export async function exportBoard(boardId: string, board: Board, contactSheetBase64: string | null): Promise<ExportResult> {
+export async function exportBoard(
+  boardId: string,
+  board: Board,
+  contactSheetBase64: string | null
+): Promise<ExportResult> {
   return handle(
     await fetch(`/api/boards/${encodeURIComponent(boardId)}/export`, {
       method: 'POST',

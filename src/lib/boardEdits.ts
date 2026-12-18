@@ -35,13 +35,14 @@ export function applyBoardEdit(board: Board, edit: BoardEdit): Board | null {
         ...board,
         critiques: board.critiques.map((critique) => {
           if (critique.id !== edit.critiqueId) return critique;
-          const segments = edit.type === 'delete-note'
-            ? critique.segments.filter((segment) => segment.id !== edit.segmentId)
-            : critique.segments.map((segment) => {
-                if (segment.id !== edit.segmentId) return segment;
-                const { text = segment.text, stance = segment.stance } = edit.changes;
-                return { ...segment, text, stance };
-              });
+          const segments =
+            edit.type === 'delete-note'
+              ? critique.segments.filter((segment) => segment.id !== edit.segmentId)
+              : critique.segments.map((segment) => {
+                  if (segment.id !== edit.segmentId) return segment;
+                  const { text = segment.text, stance = segment.stance } = edit.changes;
+                  return { ...segment, text, stance };
+                });
           return { ...critique, segments };
         })
       };
@@ -51,7 +52,8 @@ export function applyBoardEdit(board: Board, edit: BoardEdit): Board | null {
         palettes.has(item.id) ? { ...item, palette: palettes.get(item.id) } : item
       );
       const swatches = dedupeSwatches([
-        ...(board.swatches || []), ...items.flatMap((item) => item.palette || [])
+        ...(board.swatches || []),
+        ...items.flatMap((item) => item.palette || [])
       ]);
       return { ...board, items, swatches };
     }

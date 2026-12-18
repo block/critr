@@ -1,12 +1,12 @@
-import type { Board } from '../src/model.ts';
-import { makeBoard, makeCritique, makeItem, makeSegment } from './fixtures.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { createPinMoves, type MoveStorage } from './move-pin.ts';
 import { applyBoardEdit } from '../src/lib/boardEdits.ts';
+import type { Board } from '../src/model.ts';
+import { makeBoard, makeCritique, makeItem, makeSegment } from './fixtures.ts';
+import { createPinMoves, type MoveStorage } from './move-pin.ts';
 
 test('a move carries linked notes and recovers after one board was written', async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'critr-move-'));
@@ -16,9 +16,13 @@ test('a move carries linked notes and recovers after one board was written', asy
   const unrelated = makeSegment('unrelated', 'other');
   const overall = makeSegment('overall', null);
   const boards = new Map<string, Board>([
-    ['board_a', makeBoard('board_a', {
-      items: [pin], critiques: [makeCritique([linked, unrelated, overall])]
-    })],
+    [
+      'board_a',
+      makeBoard('board_a', {
+        items: [pin],
+        critiques: [makeCritique([linked, unrelated, overall])]
+      })
+    ],
     ['board_b', makeBoard('board_b', { title: 'Destination' })]
   ]);
   const boardDir = (id: string) => path.join(root, id);
@@ -31,7 +35,11 @@ test('a move carries linked notes and recovers after one board was written', asy
   const options: MoveStorage = {
     root,
     boardDir,
-    readBoard: async (id) => { const board = boards.get(id); assert.ok(board); return board; },
+    readBoard: async (id) => {
+      const board = boards.get(id);
+      assert.ok(board);
+      return board;
+    },
     writeBoard: async (board) => {
       if (failSource && board.id === 'board_a') throw new Error('Interrupted');
       boards.set(board.id, board);
@@ -41,7 +49,9 @@ test('a move carries linked notes and recovers after one board was written', asy
   const beforeRestart = createPinMoves(options);
   await beforeRestart.recover();
   const request = {
-    itemId: pin.id, destinationId: 'board_b', operationId: '614fd728-a054-4d3b-a720-fce795db882a'
+    itemId: pin.id,
+    destinationId: 'board_b',
+    operationId: '614fd728-a054-4d3b-a720-fce795db882a'
   };
   await assert.rejects(beforeRestart.move('board_a', request), /Interrupted/);
 
@@ -71,6 +81,9 @@ test('undo inserts the original pin among current pins without duplicating it', 
   const edit = { type: 'restore-item', item, afterId: 'before', beforeId: 'after' } as const;
   const restored = applyBoardEdit(board, edit);
   assert.ok(restored);
-  assert.deepEqual(restored.items.map((entry) => entry.id), ['before', 'removed', 'after', 'new']);
+  assert.deepEqual(
+    restored.items.map((entry) => entry.id),
+    ['before', 'removed', 'after', 'new']
+  );
   assert.equal(applyBoardEdit(restored, edit), restored);
 });
