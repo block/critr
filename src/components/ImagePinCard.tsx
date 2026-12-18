@@ -22,8 +22,9 @@ export default function ImagePinCard({
   const [dragBox, setDragBox] = useState<Box | null>(null);
   const startRef = useRef<Pick<Box, 'x' | 'y'> | null>(null);
 
+  const imageRef = useRef<HTMLImageElement>(null);
   const getNorm = (e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
+    const rect = (imageRef.current ?? e.currentTarget).getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
@@ -55,7 +56,8 @@ export default function ImagePinCard({
     const finalBox = dragBox;
     startRef.current = null;
     setDragBox(null);
-    if (finalBox && finalBox.w > 0.04 && finalBox.h > 0.04) {
+    const bounds = imageRef.current?.getBoundingClientRect();
+    if (finalBox && bounds && finalBox.w * bounds.width >= 8 && finalBox.h * bounds.height >= 8) {
       onRegionBox(item, finalBox);
     }
   };
@@ -70,61 +72,63 @@ export default function ImagePinCard({
     >
       <SelectPin item={item} onFocus={onFocus} />
       <figure
-        className="relative m-0 overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
+        className="relative m-0 flex max-h-[540px] items-center overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
         aria-label={`Select a detail on ${item.title}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={finishDrag}
         onMouseLeave={finishDrag}
       >
-        <img
-          className="block h-auto max-h-[540px] w-full rounded-inner object-cover"
-          src={mediaUrl(boardId, item.filename)}
-          alt={item.title}
-          draggable={false}
-        />
-
-        {savedBoxes.map((n, idx) => (
-          <div
-            key={n.id}
-            className="pin-region-box saved"
-            style={{
-              left: `${n.box.x * 100}%`,
-              top: `${n.box.y * 100}%`,
-              width: `${n.box.w * 100}%`,
-              height: `${n.box.h * 100}%`
-            }}
-          >
-            <span className="pin-region-tag">0{idx + 1}</span>
-          </div>
-        ))}
-
-        {liveBox && (
-          <div
-            className="pin-region-box"
-            style={{
-              left: `${liveBox.x * 100}%`,
-              top: `${liveBox.y * 100}%`,
-              width: `${liveBox.w * 100}%`,
-              height: `${liveBox.h * 100}%`
-            }}
-          >
-            <span className="pin-region-tag">DETAIL</span>
-          </div>
-        )}
-
-        {dragBox && dragBox.w > 0.01 && (
-          <div
-            className="pin-region-box"
-            style={{
-              left: `${dragBox.x * 100}%`,
-              top: `${dragBox.y * 100}%`,
-              width: `${dragBox.w * 100}%`,
-              height: `${dragBox.h * 100}%`
-            }}
+        <div className="relative w-full shrink-0">
+          <img
+            ref={imageRef}
+            className="block h-auto w-full rounded-inner"
+            src={mediaUrl(boardId, item.filename)}
+            alt={item.title}
+            draggable={false}
           />
-        )}
 
+          {savedBoxes.map((n, idx) => (
+            <div
+              key={n.id}
+              className="pin-region-box saved"
+              style={{
+                left: `${n.box.x * 100}%`,
+                top: `${n.box.y * 100}%`,
+                width: `${n.box.w * 100}%`,
+                height: `${n.box.h * 100}%`
+              }}
+            >
+              <span className="pin-region-tag">0{idx + 1}</span>
+            </div>
+          ))}
+
+          {liveBox && (
+            <div
+              className="pin-region-box"
+              style={{
+                left: `${liveBox.x * 100}%`,
+                top: `${liveBox.y * 100}%`,
+                width: `${liveBox.w * 100}%`,
+                height: `${liveBox.h * 100}%`
+              }}
+            >
+              <span className="pin-region-tag">DETAIL</span>
+            </div>
+          )}
+
+          {dragBox && dragBox.w > 0.01 && (
+            <div
+              className="pin-region-box"
+              style={{
+                left: `${dragBox.x * 100}%`,
+                top: `${dragBox.y * 100}%`,
+                width: `${dragBox.w * 100}%`,
+                height: `${dragBox.h * 100}%`
+              }}
+            />
+          )}
+        </div>
         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between">
           <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
             <ImageIcon size={14} />

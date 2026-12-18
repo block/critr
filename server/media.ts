@@ -104,10 +104,11 @@ export async function extractVideoFrame(videoPath: string, timeSec: number, outP
 
 export async function cropImageRegion(imagePath: string, box: Box, outPath: string) {
   if (!box) return false;
-  const x = Math.max(0, Math.min(0.95, Number(box.x) || 0));
-  const y = Math.max(0, Math.min(0.95, Number(box.y) || 0));
-  const w = Math.max(0.05, Math.min(1 - x, Number(box.w) || 0.25));
-  const h = Math.max(0.05, Math.min(1 - y, Number(box.h) || 0.25));
+  const x = Math.max(0, Math.min(1, Number(box.x) || 0));
+  const y = Math.max(0, Math.min(1, Number(box.y) || 0));
+  const w = Math.max(0, Math.min(1 - x, Number(box.w) || 0.25));
+  const h = Math.max(0, Math.min(1 - y, Number(box.h) || 0.25));
+  if (!w || !h) return false;
   try {
     await execFileAsync(FFMPEG, [
       '-y',
