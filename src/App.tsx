@@ -596,9 +596,9 @@ export default function App() {
         onOpenExport={handleOpenExport}
       />
 
-      <div className="studio-body">
+      <div className="relative z-2 flex min-h-[calc(100vh-68px)]">
         {board && (
-          <div className="workspace-shell">
+          <div className="relative flex min-w-0 flex-1">
             <PinUpWall
               board={board}
               focusedItemId={isRecording ? focusedItemId : hoveredNoteItemId ?? focusedItemId}
@@ -692,16 +692,11 @@ export default function App() {
           <div className="drop-overlay-box">
             <UploadSimple size={38} color="#FAA164" />
             <h2
-              style={{
-                margin: '12px 0 4px',
-                fontFamily: 'var(--font-heading)',
-                fontWeight: 500,
-                fontSize: 19
-              }}
+              className="mx-0 mt-3 mb-1 font-heading text-[19px] font-medium"
             >
               Drop onto your Pin-Up Wall
             </h2>
-            <p style={{ margin: 0, color: '#777777', fontSize: 13 }}>
+            <p className="m-0 text-ui text-muted">
               Images, short videos, GIFs, or audio clips
             </p>
           </div>

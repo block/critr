@@ -1,0 +1,41 @@
+/* Keep the studio's native element defaults. Utilities override component styles. */
+@layer theme, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "./styles.css" layer(components);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./**/*.tsx";
+
+@custom-variant narrow (@media (max-width: 1120px));
+@custom-variant compact (@media (max-width: 640px));
+
+@theme inline {
+  --color-canvas: var(--studio-bg);
+  --color-body: var(--studio-text);
+  --color-ink: var(--studio-ink-strong);
+  --color-muted: var(--studio-muted);
+  --color-subtle: var(--studio-subtle);
+  --color-accent: var(--studio-accent);
+  --color-avoid: var(--studio-avoid);
+  --color-hairline: var(--studio-border);
+  --color-hairline-strong: var(--studio-border-strong);
+}
+
+@theme static {
+  /* Match the studio's original pixel dimensions at any default font size. */
+  --spacing: 4px;
+  --radius-md: 6px;
+  --radius-xl: 12px;
+
+  --radius-outer: 20px;
+  --radius-inner: 14px;
+  --radius-pill: 9999px;
+  --ease-calm: cubic-bezier(0.4, 0, 0.2, 1);
+  --font-heading: "Helvetica Neue", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: "Inter", "Helvetica Neue", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, monospace;
+
+  --text-detail: 10.5px;
+  --text-caption: 12px;
+  --text-control: 12.5px;
+  --text-ui: 13px;
+}

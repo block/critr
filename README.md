@@ -69,6 +69,10 @@ npm run build
 The test suite uses FFmpeg and a temporary loopback server. It does not require
 a Whisper model or API keys.
 
+Tailwind CSS is integrated through Vite. Use the studio theme in `src/tailwind.css`
+for utilities and keep shared component states and animations in `src/styles.css`.
+Preflight is intentionally omitted to preserve native form and dialog styles.
+
 ### Add Are.na to Find More
 
 1. Sign in to Are.na and create a token on the [Personal Access Tokens page](https://www.are.na/developers/personal-access-tokens).

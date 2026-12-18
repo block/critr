@@ -182,15 +182,15 @@ export default function DiscoverDrawer({
   return (
     <aside className="discover-drawer" aria-label="Find more visual references">
       <div className="drawer-head">
-        <div className="discover-head-title">
+        <div className="flex items-center gap-2">
           <h3>Find More</h3>
           {result && !loading && (
-            <span className="discover-count-pill">
+            <span className="rounded-pill bg-[rgba(44,44,44,0.06)] px-2 py-0.5 font-mono text-detail text-muted">
               {candidates.length} {candidates.length === 1 ? 'hit' : 'hits'}
             </span>
           )}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             className="circle-btn circle-btn-sm"
@@ -221,7 +221,7 @@ export default function DiscoverDrawer({
 
       {/* Natural steering bar */}
       <form className="discover-steer-form" onSubmit={handleSteerSubmit}>
-        <Sparkle size={16} color="var(--studio-accent)" style={{ flexShrink: 0 }} />
+        <Sparkle size={16} color="var(--studio-accent)" className="shrink-0" />
         <input
           className="discover-steer-input"
           value={extraPrompt}
@@ -239,8 +239,8 @@ export default function DiscoverDrawer({
       </form>
 
       {/* Curated source preset pills + angle editor toggle */}
-      <div className="discover-toolbar">
-        <div className="discover-presets" role="tablist" aria-label="Reference source">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-nowrap items-center gap-[3px]" role="tablist" aria-label="Reference source">
           {SOURCE_PRESETS.map((p) => (
             <button
               key={p.id}
@@ -269,19 +269,19 @@ export default function DiscoverDrawer({
 
       {/* Combined board direction summary (swatches + synthesized angles preview) */}
       {result && (
-        <div className="discover-context-strip">
+        <div className="flex items-center gap-[9px] px-0.5">
           {result.boardSwatches?.length > 0 && (
-            <div className="discover-board-swatches" title="Ranking against your board palette">
+            <div className="flex items-center gap-[3px]" title="Ranking against your board palette">
               {result.boardSwatches.slice(0, 5).map((hex) => (
                 <span
                   key={hex}
-                  className="discover-swatch-dot"
+                  className="size-[11px] rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]"
                   style={{ backgroundColor: hex }}
                 />
               ))}
             </div>
           )}
-          <span className="discover-context-text">
+          <span className="truncate text-[11.5px] text-muted">
             {critiqueCount > 0
               ? `Combined from ${critiqueCount} critique ${critiqueCount === 1 ? 'note' : 'notes'} & palette`
               : `From "${board.title || 'board'}" & palette`}
@@ -291,8 +291,8 @@ export default function DiscoverDrawer({
 
       {/* Editable synthesized search angles */}
       {anglesOpen && angles.length > 0 && (
-        <form className="discover-angles-box" onSubmit={handleApplyAngles}>
-          <div className="discover-angles-head">
+        <form className="flex flex-col gap-2 rounded-inner border border-solid border-hairline bg-white p-3" onSubmit={handleApplyAngles}>
+          <div className="flex items-center justify-between text-detail font-semibold tracking-[0.04em] text-muted uppercase">
             <span>Synthesized Search Angles</span>
             {anglesEdited && (
               <button
@@ -306,8 +306,8 @@ export default function DiscoverDrawer({
             )}
           </div>
           {angles.map((a, idx) => (
-            <div key={a.id || idx} className="discover-angle-row">
-              <span className="discover-angle-label">{a.label}</span>
+            <div key={a.id || idx} className="flex flex-col gap-[3px]">
+              <span className="text-detail font-medium text-subtle">{a.label}</span>
               <input
                 className="discover-angle-input"
                 value={a.query}
@@ -317,9 +317,8 @@ export default function DiscoverDrawer({
           ))}
           <button
             type="submit"
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm mt-1 self-end"
             disabled={loading}
-            style={{ alignSelf: 'flex-end', marginTop: 4 }}
           >
             <span>Re-run angles</span>
           </button>
@@ -328,8 +327,8 @@ export default function DiscoverDrawer({
 
       {/* Error state */}
       {error && (
-        <div className="discover-empty">
-          <p style={{ margin: 0, color: 'var(--studio-avoid)' }}>{error}</p>
+        <div className="flex flex-col items-center gap-2.5 rounded-inner border border-solid border-hairline bg-white px-3.5 py-[18px] text-center text-control text-muted">
+          <p className="m-0 text-avoid">{error}</p>
           <button
             type="button"
             className="btn btn-sm"
@@ -342,17 +341,16 @@ export default function DiscoverDrawer({
 
       {/* Loading skeleton */}
       {loading && (
-        <div className="discover-loading">
-          <div className="discover-loading-bar">
-            <span className="rec-dot" style={{ background: 'var(--studio-accent)' }} />
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 p-0.5 text-caption text-muted">
+            <span className="rec-dot" />
             <span>Synthesizing angles & palette-ranking references…</span>
           </div>
-          <div className="discover-grid">
+          <div className="columns-2 gap-x-[11px]">
             {Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="discover-skeleton"
-                style={{ height: i % 2 === 0 ? 156 : 196 }}
+                className="discover-skeleton h-[156px] even:h-[196px]"
               />
             ))}
           </div>
@@ -362,7 +360,7 @@ export default function DiscoverDrawer({
       {/* Results masonry grid */}
       {!loading && !error && candidates.length > 0 && (
         <>
-          <div className="discover-grid">
+          <div className="columns-2 gap-x-[11px]">
             {candidates.map((cand) => {
               const isPinning = pinningIds.has(cand.id);
               const isPinned = pinnedIds.has(cand.id);
@@ -421,16 +419,16 @@ export default function DiscoverDrawer({
                     </div>
                   </div>
 
-                  <div className="discover-card-meta">
+                  <div className="flex flex-col gap-1.5 px-[9px] py-2">
                     <div className="discover-card-reason" title={cand.title}>
                       {cand.reason}
                     </div>
-                    <div className="discover-card-foot">
-                      <div className="discover-card-swatches">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-[3px]">
                         {(cand.swatches || []).slice(0, 3).map((hex) => (
                           <span
                             key={hex}
-                            className="discover-mini-dot"
+                            className="size-[9px] rounded-[50%] border border-solid border-[rgba(44,44,44,0.12)]"
                             style={{ backgroundColor: hex }}
                             title={hex}
                           />
@@ -455,7 +453,7 @@ export default function DiscoverDrawer({
 
           <button
             type="button"
-            className="btn btn-sm discover-more-btn"
+            className="btn btn-sm w-full justify-center"
             onClick={() =>
               runDiscover({
                 preset: sourcePreset,
@@ -473,8 +471,8 @@ export default function DiscoverDrawer({
 
       {/* Empty state after passing everything or no matches */}
       {!loading && !error && result && candidates.length === 0 && (
-        <div className="discover-empty">
-          <p style={{ margin: 0 }}>
+        <div className="flex flex-col items-center gap-2.5 rounded-inner border border-solid border-hairline bg-white px-3.5 py-[18px] text-center text-control text-muted">
+          <p className="m-0">
             No fresh hits left in this batch. Try pulling another batch or steering with a few keywords above.
           </p>
           <button

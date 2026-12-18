@@ -81,15 +81,15 @@ export default function TopBar({
 
   return (
     <header className="topbar">
-      <div className="topbar-left">
-        <div className="brand-mark">
+      <div className="flex items-center gap-3">
+        <div className="mr-2 inline-flex items-center gap-2 font-heading text-[16px] font-bold tracking-tight text-ink">
           <span>Critr</span>
         </div>
       </div>
 
-      <div className="topbar-right">
+      <div className="topbar-right flex items-center gap-3 compact:flex-wrap compact:gap-1">
         {/* Clean Boards Switcher + Creator Popover */}
-        <div className="boards-menu-wrap" ref={menuRef}>
+        <div className="relative" ref={menuRef}>
           <button
             type="button"
             className={`btn btn-sm ${menuOpen ? 'btn-primary' : 'btn-ghost'}`}
@@ -105,17 +105,15 @@ export default function TopBar({
             <span>Boards</span>
             <CaretDown
               size={15}
-              style={{
-                transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                transition: 'transform 220ms cubic-bezier(0.4, 0, 0.2, 1)'
-              }}
+              className="transition-[transform] duration-[220ms] ease-calm"
+              style={{ transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
             />
           </button>
 
           {menuOpen && (
             <div className="boards-popover" role="menu">
-              <div className="boards-popover-label">Your Boards</div>
-              <div className="boards-popover-list">
+              <div className="px-2.5 py-1 font-mono text-[10px] font-semibold tracking-[0.08em] text-subtle uppercase">Your Boards</div>
+              <div className="flex max-h-[220px] flex-col gap-0.5 overflow-y-auto">
                 {boards.map((b) => {
                   const isCurrent = b.id === board?.id;
                   return (
@@ -129,28 +127,23 @@ export default function TopBar({
                       }}
                     >
                       <span
-                        style={{
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap'
-                        }}
+                        className="truncate"
                       >
                         {b.title || 'Untitled'}
                       </span>
-                      {isCurrent && <span className="boards-popover-dot" />}
+                      {isCurrent && <span className="size-1.5 shrink-0 rounded-[50%] bg-accent" />}
                     </button>
                   );
                 })}
               </div>
 
-              <div className="boards-popover-divider" />
+              <div className="mx-1.5 my-1 h-px bg-hairline" />
 
               {creating ? (
-                <form className="boards-new-form" onSubmit={handleCreateSubmit}>
+                <form className="flex items-center gap-1.5 p-0.5" onSubmit={handleCreateSubmit}>
                   <input
                     autoFocus
-                    className="field-input"
-                    style={{ padding: '6px 11px', fontSize: 12.5 }}
+                    className="field-input px-[11px] py-1.5 text-control"
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
                     placeholder="Board name…"

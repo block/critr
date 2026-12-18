@@ -99,43 +99,23 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
       }}
     >
       <div className="modal-card">
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
+        <div className="flex items-start justify-between gap-4">
           <div>
             <div
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontVariantNumeric: 'slashed-zero',
-                fontSize: 11,
-                color: 'var(--studio-muted)',
-                letterSpacing: '0.06em',
-                marginBottom: 4
-              }}
+              className="mb-1 font-mono text-[11px] tracking-[0.06em] text-muted slashed-zero"
             >
               EXPORT PACK
             </div>
             <h2
               id="export-title"
-              style={{
-                margin: 0,
-                fontFamily: 'var(--font-heading)',
-                fontSize: 20,
-                fontWeight: 500,
-                letterSpacing: '-0.02em',
-                color: 'var(--studio-ink-strong)'
-              }}
+              className="m-0 font-heading text-[20px] font-medium tracking-[-0.02em] text-ink"
             >
               Save Direction Pack to Local Folder
             </h2>
-            <p style={{ margin: '5px 0 0', fontSize: 13, color: 'var(--studio-muted)' }}>
+            <p className="mx-0 mt-[5px] mb-0 text-ui text-muted">
               Writes directly to{' '}
               <code
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  color: 'var(--studio-ink-strong)',
-                  background: '#efefef',
-                  padding: '2px 7px',
-                  borderRadius: 6
-                }}
+                className="rounded-md bg-[#efefef] px-[7px] py-0.5 font-mono text-ink"
               >
                 ~/moodboards/{exportFolderName(board)}/
               </code>{' '}
@@ -152,7 +132,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
+        <div className="flex flex-wrap gap-2 text-caption">
           <span className="hud-focus-pill">
             <FileText size={15} /> DIRECTION.md
           </span>
@@ -169,7 +149,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
 
         {/* Contact sheet preview */}
         <div>
-          <div style={{ fontSize: 12, color: 'var(--studio-muted)', marginBottom: 8 }}>
+          <div className="mb-2 text-caption text-muted">
             Annotated Contact Sheet Preview
           </div>
           {rendering ? (
@@ -178,48 +158,31 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
             <p role="status">The contact sheet could not render. You can still export the pack.</p>
           ) : contactSheet ? (
             <div
-              style={{
-                padding: 8,
-                borderRadius: 18,
-                background: '#ffffff',
-                border: '1px solid var(--studio-border)'
-              }}
+              className="rounded-[18px] border border-solid border-hairline bg-white p-2"
             >
               <img
                 src={contactSheet}
                 alt="Contact sheet preview"
-                style={{
-                  display: 'block',
-                  width: '100%',
-                  borderRadius: 12,
-                  maxHeight: 320,
-                  objectFit: 'contain',
-                  background: '#f1f1f1'
-                }}
+                className="block max-h-80 w-full rounded-xl bg-canvas object-contain"
               />
             </div>
           ) : null}
         </div>
 
         {result && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="flex flex-col gap-3">
             <div className="export-success-box">
               <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--studio-ink-strong)' }}>
+                <div className="text-ui font-semibold text-ink">
                   Saved to local folder
                 </div>
                 <div
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11.5,
-                    color: 'var(--studio-muted)',
-                    marginTop: 3
-                  }}
+                  className="mt-[3px] font-mono text-[11.5px] text-muted"
                 >
                   {result.exportPath}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="flex gap-2">
                 <button className="btn btn-sm" onClick={() => copyText('path', result.exportPath)}>
                   {copiedKey === 'path' ? <Check size={15} /> : <Copy size={15} />}
                   <span>{copiedKey === 'path' ? 'Copied Path' : 'Copy Path'}</span>
@@ -237,7 +200,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
             </div>
 
             <div>
-              <div style={{ fontSize: 12, color: 'var(--studio-muted)', marginBottom: 6 }}>
+              <div className="mb-1.5 text-caption text-muted">
                 Generated DIRECTION.md
               </div>
               <div className="code-box">{result.markdown}</div>
@@ -246,7 +209,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
         )}
 
         {error && <p role="alert">{error}</p>}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+        <div className="flex flex-wrap justify-end gap-2.5">
           <button className="btn" onClick={handleClose} disabled={exporting}>
             Close
           </button>

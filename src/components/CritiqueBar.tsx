@@ -28,7 +28,7 @@ const meterTicks = 18;
 function RadialMicMeter({ activeCount }: { activeCount: number }) {
   const ticks = meterTicks;
   return (
-    <svg className="radial-meter" viewBox="0 0 40 40" aria-hidden="true">
+    <svg className="size-9 shrink-0" viewBox="0 0 40 40" aria-hidden="true">
       {Array.from({ length: ticks }).map((_, i) => {
         const angle = (i / ticks) * Math.PI * 2 - Math.PI / 2;
         const lit = i < activeCount;
@@ -48,7 +48,7 @@ function RadialMicMeter({ activeCount }: { activeCount: number }) {
             stroke={lit ? '#FAA164' : 'rgba(255,255,255,0.24)'}
             strokeWidth={lit ? 1.8 : 1.1}
             strokeLinecap="round"
-            style={{ transition: 'all 80ms linear' }}
+            className="transition-all duration-[80ms] ease-linear"
           />
         );
       })}
@@ -82,13 +82,7 @@ function RecordingReadout({ analyser, startedAt }: Recording) {
     <>
       <RadialMicMeter activeCount={activeCount} />
       <span
-        style={{
-          fontFamily: 'var(--font-mono)',
-          fontVariantNumeric: 'tabular-nums',
-          fontSize: 13,
-          fontWeight: 600,
-          minWidth: 38
-        }}
+        className="min-w-[38px] font-mono text-ui font-semibold tabular-nums"
       >
         {fmtTimer(elapsedSec)}
       </span>
@@ -181,8 +175,7 @@ export default function CritiqueBar({
           </div>
 
           <button
-            className="btn btn-accent"
-            style={{ height: 36, padding: '0 15px', fontSize: 12.5 }}
+            className="btn btn-accent h-9 px-[15px] py-0 text-control"
             onClick={onStopRecord}
           >
             <Stop size={14} />
@@ -196,9 +189,9 @@ export default function CritiqueBar({
   if (isTranscribing && !sendingNote) {
     return (
       <div className="director-dock-wrap">
-        <div className="critique-hud" style={{ padding: '0 18px' }}>
+        <div className="critique-hud px-[18px] py-0">
           <span className="rec-dot" />
-          <span style={{ fontSize: 13 }}>
+          <span className="text-ui">
             Transcribing with local Whisper…
           </span>
         </div>
@@ -217,7 +210,7 @@ export default function CritiqueBar({
         type="file"
         multiple
         accept="image/*,video/*,audio/*"
-        style={{ display: 'none' }}
+        className="hidden"
         onChange={(e) => {
           if (e.target.files?.length) {
             onUploadFiles(Array.from(e.target.files));
@@ -229,14 +222,14 @@ export default function CritiqueBar({
 
       {/* Staggered frosted action tiles (animation ref homage) */}
       {trayOpen && !urlOpen && (
-        <div className="action-tray">
+        <div className="flex flex-wrap items-stretch justify-center gap-2.5">
           <button
             type="button"
             className="action-tile"
             onClick={() => fileInputRef.current?.click()}
           >
             <UploadSimple size={32} />
-            <span className="action-tile-label">
+            <span className="font-heading text-[13.5px] leading-tight font-medium tracking-[-0.01em]">
               Add
               <br />
               Media
@@ -249,7 +242,7 @@ export default function CritiqueBar({
             onClick={() => setUrlOpen(true)}
           >
             <Link size={32} />
-            <span className="action-tile-label">
+            <span className="font-heading text-[13.5px] leading-tight font-medium tracking-[-0.01em]">
               Clip
               <br />
               URL
@@ -266,7 +259,7 @@ export default function CritiqueBar({
             }}
           >
             <Sparkle size={32} />
-            <span className="action-tile-label">
+            <span className="font-heading text-[13.5px] leading-tight font-medium tracking-[-0.01em]">
               {loadingDemo ? (
                 'Loading…'
               ) : (
@@ -341,7 +334,7 @@ export default function CritiqueBar({
           {trayOpen ? <X size={28} /> : <Plus size={28} />}
         </button>
 
-        <span className="hud-divider" aria-hidden="true" />
+        <span className="h-5 w-px shrink-0 bg-hairline-strong" aria-hidden="true" />
 
         {/* Unified Voice ↔ Text Critique Capsule */}
         <div className={`critique-capsule ${typingOpen ? 'is-typing' : ''}`}>
