@@ -51,8 +51,8 @@ export default function MovePinDialog({ boards, onMove, onClose }: MovePinDialog
         handleClose();
       }}
     >
-      <form className="modal-card move-pin-card" onSubmit={handleSubmit}>
-        <h2 id="move-pin-title">Move pin to another board</h2>
+      <form className="modal-card max-w-[420px]" onSubmit={handleSubmit}>
+        <h2 className="m-0" id="move-pin-title">Move pin to another board</h2>
         <label htmlFor="move-pin-destination">Destination board</label>
         <select
           id="move-pin-destination"
@@ -65,7 +65,7 @@ export default function MovePinDialog({ boards, onMove, onClose }: MovePinDialog
           {boards.map((board) => <option key={board.id} value={board.id}>{board.title}</option>)}
         </select>
         {error && <p role="alert">{error}</p>}
-        <div className="move-pin-buttons">
+        <div className="flex flex-wrap justify-end gap-1.5">
           <button type="button" className="btn" disabled={moving} onClick={handleClose}>Cancel</button>
           <button type="submit" className="btn btn-primary" disabled={moving || !destination}>
             {moving ? 'Moving…' : error ? 'Retry move' : 'Move pin'}

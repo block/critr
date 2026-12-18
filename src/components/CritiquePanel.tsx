@@ -47,37 +47,31 @@ export default function CritiquePanel({
 
       {critiques.length === 0 ? (
         <div
-          style={{
-            color: 'var(--studio-muted)',
-            fontSize: 13,
-            lineHeight: 1.6,
-            padding: '12px 2px'
-          }}
+          className="px-0.5 py-3 text-ui leading-[1.6] text-muted"
         >
           No critique notes yet. Select <strong>Record Critique</strong> to talk through your
           references, or select the keyboard icon to type a note.
         </div>
       ) : (
         <>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div className="flex gap-2">
             <button
-              className="btn btn-sm"
-              style={{ flex: 1 }}
+              className="btn btn-sm flex-1"
               onClick={onOpenDiscover}
               title="Pull fresh visual references matching what you liked"
             >
               <Compass size={16} />
               <span>Find More</span>
             </button>
-            <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={onOpenExport}>
+            <button className="btn btn-primary btn-sm flex-1" onClick={onOpenExport}>
               <FolderOpen size={16} />
               <span>Export</span>
             </button>
           </div>
 
           {[...critiques].reverse().map((crit) => (
-            <div key={crit.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ fontSize: 11.5, color: 'var(--studio-muted)', fontWeight: 500 }}>
+            <div key={crit.id} className="flex flex-col gap-2">
+              <div className="text-[11.5px] font-medium text-muted">
                 {crit.title} · {crit.segments?.length || 0} notes
               </div>
 
@@ -93,8 +87,8 @@ export default function CritiquePanel({
                     onMouseLeave={() => onHoverItemId(null)}
                     onClick={() => refItem && onFocusItemId(refItem.id)}
                   >
-                    <div className="seg-card-top">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <div className="flex items-center justify-between gap-1.5 text-[11px]">
+                      <div className="flex items-center gap-1.5">
                         <button
                           className={`stance-pill ${seg.stance}`}
                           title="Click to switch Do / Don’t / Note"
@@ -106,27 +100,22 @@ export default function CritiquePanel({
                           {seg.stance === 'keep' ? 'Do' : seg.stance === 'avoid' ? 'Don’t' : 'Note'}
                         </button>
                         <span
-                          style={{
-                            fontFamily: 'var(--font-mono)',
-                            color: 'var(--studio-subtle)',
-                            fontSize: 10.5
-                          }}
+                          className="font-mono text-detail text-subtle"
                         >
                           {fmtMs(seg.startMs)}
                         </span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div className="flex items-center gap-1.5">
                         {(seg.box || hasMediaTime) && (
-                          <span style={{ color: 'var(--studio-muted)', whiteSpace: 'nowrap' }}>
+                          <span className="whitespace-nowrap text-muted">
                             {seg.box && 'Crop'}
                             {seg.box && hasMediaTime && ' · '}
                             {hasMediaTime && `@${mediaTime.toFixed(1)}s`}
                           </span>
                         )}
                         <button
-                          className="btn btn-ghost btn-sm icon-btn"
-                          style={{ width: 22, height: 22, padding: 0 }}
+                          className="btn btn-ghost btn-sm icon-btn size-[22px] p-0"
                           onClick={(e) => {
                             e.stopPropagation();
                             onDeleteSegment(crit.id, seg.id);

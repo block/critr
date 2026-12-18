@@ -33,7 +33,7 @@ interface CardProps extends PinControls {
 
 function PinActions({ itemId, onDelete, onMove }: PinControls & { itemId: string }) {
   return (
-    <div className="pin-actions" onMouseDown={(event) => event.stopPropagation()}>
+    <div className="flex flex-wrap gap-1.5" onMouseDown={(event) => event.stopPropagation()}>
       {onMove && (
         <button
           type="button"
@@ -96,7 +96,7 @@ function AudioPinCard({
       onClick={() => onFocus(item)}
     >
       <div className={`audio-pad ${playing ? 'playing' : ''}`} onClick={handlePlay}>
-        <div className="audio-pad-top">
+        <div className="flex items-center justify-between">
           <span
             className={`pin-kind-pill always-visible ${
               isFocused && isRecording ? 'pin-live-badge' : ''
@@ -112,7 +112,7 @@ function AudioPinCard({
           <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
         </div>
 
-        <div className="waveform-bars">
+        <div className="flex h-[52px] items-center gap-[3px]">
           {bars.map((amp, i) => (
             <span
               key={i}
@@ -122,16 +122,16 @@ function AudioPinCard({
           ))}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div className="flex items-center justify-between gap-2.5">
           <span className="pin-title-pill">{item.title}</span>
           <button className="audio-play-circle" type="button" aria-label="Play sound">
-            <PlayFilled size={18} style={{ marginLeft: 2 }} />
+            <PlayFilled size={18} className="ml-0.5" />
           </button>
         </div>
       </div>
 
       {notes.length > 0 && (
-        <div className="pin-footer">
+        <div className="flex flex-col gap-2 px-1.5 pt-3 pb-1">
           {notes.slice(0, 2).map((n) => (
             <div key={n.id} className={`pin-note-preview ${n.stance}`}>
               “{n.text}”
@@ -207,10 +207,10 @@ function VideoPinCard({
       }}
       onClick={() => onFocus(item)}
     >
-      <div className="pin-media-wrap">
+      <div className="relative overflow-hidden rounded-inner bg-[#eaeae8] select-none">
         <video
           ref={videoRef}
-          className="pin-video"
+          className="block h-auto max-h-[540px] w-full rounded-inner object-cover"
           src={mediaUrl(boardId, item.filename)}
           poster={item.poster ? mediaUrl(boardId, item.poster) : undefined}
           muted
@@ -221,7 +221,7 @@ function VideoPinCard({
           onClick={togglePlay}
         />
 
-        <div className="pin-badge-row">
+        <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between">
           <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
             <FilmStrip size={14} />
             <span>
@@ -234,17 +234,17 @@ function VideoPinCard({
         </div>
       </div>
 
-      <div className="pin-video-controls" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-2 px-1 pt-2 pb-0.5" onClick={(e) => e.stopPropagation()}>
         <button
           className="circle-btn circle-btn-dark circle-btn-sm"
           onClick={togglePlay}
           title="Play / Pause"
           aria-label="Play or pause video"
         >
-          {playing ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: 1 }} />}
+          {playing ? <Pause size={15} /> : <Play size={15} className="ml-px" />}
         </button>
         <input
-          className="pin-video-scrubber"
+          className="h-1 flex-1 cursor-pointer accent-ink"
           type="range"
           min={0}
           max={Math.max(0.1, duration)}
@@ -254,23 +254,22 @@ function VideoPinCard({
           onMouseUp={handlePinMoment}
         />
         <button
-          className="btn btn-sm"
-          style={{ padding: '4px 9px', fontSize: 11 }}
+          className="btn btn-sm px-[9px] py-1 text-[11px]"
           onClick={handlePinMoment}
           title="Pin this video moment"
         >
           <Bookmark size={14} />
-          <span style={{ fontFamily: 'var(--font-mono)' }}>{currentTime.toFixed(1)}s</span>
+          <span className="font-mono">{currentTime.toFixed(1)}s</span>
         </button>
       </div>
 
-      <div className="pin-footer">
-        <div className="pin-footer-top">
+      <div className="flex flex-col gap-2 px-1.5 pt-3 pb-1">
+        <div className="flex items-center justify-between gap-2.5">
           <span className="pin-title-pill">{item.title}</span>
           {item.palette && item.palette.length > 0 && (
-            <span className="swatch-dots">
+            <span className="inline-flex items-center gap-1">
               {item.palette.slice(0, 4).map((hex) => (
-                <span key={hex} className="swatch-dot" style={{ background: hex }} title={hex} />
+                <span key={hex} className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]" style={{ background: hex }} title={hex} />
               ))}
             </span>
           )}
@@ -279,12 +278,7 @@ function VideoPinCard({
           <div key={n.id} className={`pin-note-preview ${n.stance}`}>
             {typeof n.mediaTime === 'number' && (
               <span
-                style={{
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 10,
-                  color: 'var(--studio-muted)',
-                  marginRight: 6
-                }}
+                className="mr-1.5 font-mono text-[10px] text-muted"
               >
                 @{n.mediaTime.toFixed(1)}s
               </span>
@@ -362,14 +356,14 @@ function ImagePinCard({
       onClick={() => onFocus(item)}
     >
       <div
-        className="pin-media-wrap can-draw"
+        className="relative overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={finishDrag}
         onMouseLeave={finishDrag}
       >
         <img
-          className="pin-img"
+          className="block h-auto max-h-[540px] w-full rounded-inner object-cover"
           src={mediaUrl(boardId, item.filename)}
           alt={item.title}
           draggable={false}
@@ -416,7 +410,7 @@ function ImagePinCard({
           />
         )}
 
-        <div className="pin-badge-row">
+        <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between">
           <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
             <ImageIcon size={14} />
             <span>{isFocused && isRecording ? 'Talking · drag to box' : 'Drag to box detail'}</span>
@@ -425,13 +419,13 @@ function ImagePinCard({
         </div>
       </div>
 
-      <div className="pin-footer">
-        <div className="pin-footer-top">
+      <div className="flex flex-col gap-2 px-1.5 pt-3 pb-1">
+        <div className="flex items-center justify-between gap-2.5">
           <span className="pin-title-pill">{item.title}</span>
           {item.palette && item.palette.length > 0 && (
-            <span className="swatch-dots">
+            <span className="inline-flex items-center gap-1">
               {item.palette.slice(0, 4).map((hex) => (
-                <span key={hex} className="swatch-dot" style={{ background: hex }} title={hex} />
+                <span key={hex} className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]" style={{ background: hex }} title={hex} />
               ))}
             </span>
           )}
@@ -507,9 +501,9 @@ export default function PinUpWall({
   const count = board?.items?.length || 0;
 
   return (
-    <div className="wall-main">
-      <div className="wall-header-quiet">
-        <div className="wall-title-group">
+    <div className="min-w-0 flex-1 px-7 pt-4 pb-[136px]">
+      <div className="mb-5 flex items-baseline justify-between gap-4 px-0.5 compact:flex-wrap compact:gap-1.5">
+        <div className="flex min-w-0 items-baseline gap-3">
           <div className="wall-title-sizer" data-value={board?.title || 'Untitled board'}>
             <input
               className="wall-board-title"
@@ -521,22 +515,22 @@ export default function PinUpWall({
             />
           </div>
           {count > 0 && (
-            <span className="wall-caption">
+            <span className="flex items-center gap-2.5 text-control text-muted">
               {count} {count === 1 ? 'reference' : 'references'}
             </span>
           )}
         </div>
         {count > 0 && (
-          <div className="wall-caption">
+          <div className="flex items-center gap-2.5 text-control text-muted">
             <span>
-              Drop files or press <span className="kbd-pill">⌘V</span> to pin
+              Drop files or press <span className="rounded-md bg-[rgba(44,44,44,0.055)] px-1.5 py-0.5 font-mono text-detail text-body">⌘V</span> to pin
             </span>
           </div>
         )}
       </div>
 
       {(canUndo || saveFailed) && (
-        <div className="wall-recovery">
+        <div className="mb-3 flex flex-wrap gap-1.5">
           {canUndo && (
             <>
               <button type="button" className="btn btn-sm" onClick={onUndo}>Undo remove pin</button>
@@ -556,7 +550,7 @@ export default function PinUpWall({
             type="file"
             multiple
             accept="image/*,video/*,audio/*"
-            style={{ display: 'none' }}
+            className="hidden"
             onChange={(e) => {
               if (e.target.files?.length) onUploadFiles(Array.from(e.target.files));
               e.target.value = '';
@@ -567,7 +561,7 @@ export default function PinUpWall({
             Drop files onto the canvas, paste screenshots with ⌘V, or load a sample board. Then
             record a voice critique to bind notes directly to your references.
           </p>
-          <div style={{ display: 'flex', justifyContent: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div className="flex flex-wrap justify-center gap-2.5">
             <button
               className="btn btn-primary"
               onClick={() => emptyFileInputRef.current?.click()}
@@ -582,7 +576,7 @@ export default function PinUpWall({
           </div>
         </div>
       ) : (
-        <div className="masonry-grid">
+        <div className="columns-3 gap-x-[22px] min-[1480px]:columns-4 narrow:columns-2 compact:columns-1">
           {board.items.map((item, idx) => {
             const notes = notesByItem.get(item.id) || [];
             const focused = focusedItemId === item.id;
