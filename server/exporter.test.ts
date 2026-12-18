@@ -73,3 +73,35 @@ test('same-name boards export separately and a failed re-export preserves the la
   assert.equal(await fs.readFile(file, 'utf8'), saved);
   assert.equal(await fs.readFile(path.join(legacy, 'marker'), 'utf8'), 'original');
 });
+
+test('the pack uses the same deduplicated principles and audio references in Markdown and JSON', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'critr-pack-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.mock.method(os, 'homedir', () => dir);
+  const sound = makeItem('click', { kind: 'audio', filename: 'click.wav', duration: 1.2 });
+  await fs.writeFile(path.join(dir, sound.filename), 'audio fixture');
+  const board = makeBoard('board_sound', {
+    items: [sound],
+    critiques: [
+      makeCritique([
+        makeSegment('one', sound.id, { stance: 'keep', text: 'Keep it quiet.' }),
+        makeSegment('two', null, { stance: 'keep', text: 'keep it quiet.' }),
+        makeSegment('three', null, { stance: 'avoid', text: 'Avoid reverb.' })
+      ])
+    ]
+  });
+  const { exportPath, markdown } = await exportBoardToLocalFolder({
+    board,
+    workspaceMediaDir: dir
+  });
+  const tokens = JSON.parse(await fs.readFile(path.join(exportPath, 'tokens.json'), 'utf8'));
+  assert.deepEqual(tokens.principles, { keep: ['Keep it quiet.'], avoid: ['Avoid reverb.'] });
+  assert.equal(tokens.audioReferences[0].file, 'refs/click.wav');
+  assert.equal(tokens.references[0].notes.length, 1);
+  assert.match(markdown, /refs\/click\.wav/);
+  assert.deepEqual(
+    markdown.split('\n').filter((line) => /^- (keep|avoid)/i.test(line)),
+    ['- Keep it quiet.', '- Avoid reverb.']
+  );
+  assert.ok(markdown.includes('### Overall Board Notes'));
+});

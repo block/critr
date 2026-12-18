@@ -33,6 +33,36 @@ export function colorDistance(h1: string, h2: string) {
   return Math.sqrt((a.r - b.r) ** 2 + (a.g - b.g) ** 2 + (a.b - b.b) ** 2);
 }
 
+function pickColors(data: Uint8ClampedArray, count: number) {
+  const buckets = new Map<string, { count: number; r: number; g: number; b: number }>();
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] < 120) continue;
+    const r = Math.round(data[i] / 24) * 24;
+    const g = Math.round(data[i + 1] / 24) * 24;
+    const b = Math.round(data[i + 2] / 24) * 24;
+    const key = `${r},${g},${b}`;
+    const prev = buckets.get(key) || { count: 0, r: 0, g: 0, b: 0 };
+    prev.count += 1;
+    prev.r += data[i];
+    prev.g += data[i + 1];
+    prev.b += data[i + 2];
+    buckets.set(key, prev);
+  }
+
+  const sorted = [...buckets.values()]
+    .sort((a, b) => b.count - a.count)
+    .map((b) => rgbToHex(b.r / b.count, b.g / b.count, b.b / b.count));
+
+  const picked: string[] = [];
+  for (const hex of sorted) {
+    if (picked.every((p) => colorDistance(p, hex) > 42)) {
+      picked.push(hex);
+      if (picked.length >= count) break;
+    }
+  }
+  return picked;
+}
+
 /**
  * Extracts up to `count` distinct representative hex colors from an image URL,
  * optionally cropped to normalized `box` ({ x, y, w, h }).
@@ -56,33 +86,7 @@ export function extractPaletteFromUrl(imgUrl: string, count = 5, box: Box | null
         ctx.drawImage(img, sx, sy, sw, sh, 0, 0, size, size);
 
         const data = ctx.getImageData(0, 0, size, size).data;
-        const buckets = new Map<string, { count: number; r: number; g: number; b: number }>();
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] < 120) continue;
-          const r = Math.round(data[i] / 24) * 24;
-          const g = Math.round(data[i + 1] / 24) * 24;
-          const b = Math.round(data[i + 2] / 24) * 24;
-          const key = `${r},${g},${b}`;
-          const prev = buckets.get(key) || { count: 0, r: 0, g: 0, b: 0 };
-          prev.count += 1;
-          prev.r += data[i];
-          prev.g += data[i + 1];
-          prev.b += data[i + 2];
-          buckets.set(key, prev);
-        }
-
-        const sorted = [...buckets.values()]
-          .sort((a, b) => b.count - a.count)
-          .map((b) => rgbToHex(b.r / b.count, b.g / b.count, b.b / b.count));
-
-        const picked: string[] = [];
-        for (const hex of sorted) {
-          if (picked.every((p) => colorDistance(p, hex) > 42)) {
-            picked.push(hex);
-            if (picked.length >= count) break;
-          }
-        }
-        resolve(picked);
+        resolve(pickColors(data, count));
       } catch {
         resolve([]);
       }

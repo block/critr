@@ -23,18 +23,19 @@
 
 - **Node.js** 20+
 - **ffmpeg / ffprobe** (for media probing, audio conversion, image crops, and video keyframes)
+- **Python 3** (for generating the sample board, standard library only)
 - **whisper-cpp** (`whisper-cli`) + a local Whisper model for on-device voice transcription
 
 On macOS with Homebrew:
 
 ```bash
-brew install ffmpeg whisper-cpp
+brew install ffmpeg whisper-cpp python
 mkdir -p ~/.critr/models
 curl -L -o ~/.critr/models/ggml-base.en.bin \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin
 ```
 
-> Existing `ggml-tiny.en.bin` installations still work. Critr prefers `ggml-base.en.bin` when both are available. You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
+> Existing `ggml-tiny.en.bin` installations still work. Critr prefers `ggml-base.en.bin` when both are available. You can override binary or model locations with `FFMPEG_BIN`, `FFPROBE_BIN`, `PYTHON_BIN`, `WHISPER_BIN`, and `WHISPER_MODEL_PATH`.
 >
 > **Find More** works out of the box with no API keys. Optionally set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` to use an LLM for search-angle synthesis. To include Are.na results, see [Add Are.na to Find More](#add-arena-to-find-more).
 
@@ -68,11 +69,13 @@ npm run build
 
 `npm run check` runs Biome formatting, import, and lint checks followed by strict TypeScript checking. Run `npm run check:fix` to apply safe fixes, `npm run format` for formatting alone, or `npm run lint` for linting alone.
 
+CI runs these checks on pull requests and pushes to `main`. See [AGENTS.md](AGENTS.md) for the module and function limits enforced by Biome.
+
 The test suite uses FFmpeg and a temporary loopback server. It does not require
 a Whisper model or API keys.
 
 Tailwind CSS is integrated through Vite. Use the studio theme in `src/tailwind.css`
-for utilities and keep shared component states and animations in `src/styles.css`.
+for utilities and keep shared component states and animations in `src/styles/`.
 Preflight is intentionally omitted to preserve native form and dialog styles.
 
 ### Add Are.na to Find More

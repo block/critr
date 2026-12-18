@@ -1,0 +1,176 @@
+/* ==========================================================================
+   Buttons — Circular & Pill Tactile Language
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--studio-border);
+  background: var(--studio-panel);
+  color: var(--studio-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background var(--dur-ui) var(--ease-calm),
+    border-color var(--dur-ui) var(--ease-calm),
+    color var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--studio-surface-pure);
+  border-color: var(--studio-border-strong);
+  box-shadow: 0 3px 12px rgba(28, 26, 24, 0.06);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Obsidian primary button (echoes the black circular + and dark Brew pill) */
+.btn-primary {
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #2f2f2f;
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 6px 18px rgba(23, 23, 23, 0.16);
+}
+
+.btn-accent {
+  background: var(--studio-accent);
+  color: var(--studio-accent-ink);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.btn-accent:hover:not(:disabled) {
+  background: #f59552;
+  border-color: transparent;
+  box-shadow: 0 6px 18px rgba(250, 161, 100, 0.28);
+}
+
+.btn-record {
+  background: var(--studio-surface-pure);
+  border: 1px solid var(--studio-border-strong);
+  color: var(--studio-ink-strong);
+  font-weight: 500;
+}
+
+.btn-record:hover:not(:disabled) {
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+  border-color: var(--studio-ink-strong);
+}
+
+.btn-record.recording {
+  background: var(--studio-ink-strong);
+  border-color: var(--studio-ink-strong);
+  color: #fafafa;
+  box-shadow:
+    0 0 0 3px rgba(250, 161, 100, 0.32),
+    0 8px 24px rgba(23, 23, 23, 0.2);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--studio-muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--studio-ink-strong);
+  background: rgba(44, 44, 44, 0.055);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+/* True Circular Icon Buttons */
+.circle-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--studio-border);
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--studio-text);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-ui) var(--ease-calm),
+    border-color var(--dur-ui) var(--ease-calm),
+    color var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
+}
+
+.circle-btn:hover:not(:disabled) {
+  background: var(--studio-surface-pure);
+  border-color: var(--studio-border-strong);
+  box-shadow: 0 4px 14px rgba(28, 26, 24, 0.08);
+  transform: translateY(-1px);
+}
+
+.circle-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.circle-btn-dark {
+  background: var(--studio-ink-strong);
+  border-color: transparent;
+  color: #fafafa;
+}
+
+.circle-btn-dark:hover:not(:disabled) {
+  background: #2f2f2f;
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 6px 18px rgba(23, 23, 23, 0.2);
+}
+
+.circle-btn-sm {
+  width: 30px;
+  height: 30px;
+}
+
+.circle-btn-lg {
+  width: 44px;
+  height: 44px;
+}
+
+.circle-btn.is-active {
+  background: var(--studio-ink-strong);
+  color: #ffffff;
+  border-color: var(--studio-ink-strong);
+}
+
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+}

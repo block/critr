@@ -1,0 +1,106 @@
+/* ==========================================================================
+   Critique Side Drawer (Light Gallery Surface)
+   ========================================================================== */
+.critique-drawer {
+  width: 356px;
+  flex-shrink: 0;
+  margin: 12px 24px 24px 0;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--studio-border);
+  background: var(--studio-panel);
+  box-shadow: var(--shadow-card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 96px);
+  position: sticky;
+  top: 80px;
+  overflow-y: auto;
+  animation: subtleEnter var(--dur-calm) var(--ease-calm) both;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.drawer-head h3 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--studio-muted);
+}
+
+.seg-card {
+  background: var(--studio-surface-pure);
+  border: 1px solid var(--studio-border);
+  border-radius: var(--radius-inner);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
+}
+
+.seg-card:hover {
+  border-color: var(--studio-border-strong);
+  box-shadow: 0 4px 14px rgba(28, 26, 24, 0.05);
+}
+
+.stance-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  border: none;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  transition: transform 140ms var(--ease-calm);
+}
+
+.stance-pill:active {
+  transform: scale(0.95);
+}
+
+.stance-pill.keep {
+  background: var(--studio-keep-bg);
+  color: var(--studio-keep);
+}
+
+.stance-pill.avoid {
+  background: var(--studio-avoid-bg);
+  color: var(--studio-avoid);
+}
+
+.stance-pill.note {
+  background: rgba(44, 44, 44, 0.07);
+  color: var(--studio-muted);
+}
+
+.seg-textarea {
+  width: 100%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--studio-text);
+  font-size: 12.5px;
+  line-height: 1.5;
+  resize: none;
+  padding: 4px 5px;
+}
+
+.seg-textarea:focus {
+  outline: none;
+  background: var(--studio-bg);
+  border-color: var(--studio-border-strong);
+}

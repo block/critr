@@ -1,0 +1,200 @@
+/* ==========================================================================
+   Workspace Shell & Pin-Up Wall
+   ========================================================================== */
+
+/* Concentric Gallery Card (20px outer / 14px inner media) */
+.pin-card {
+  break-inside: avoid;
+  margin-bottom: 22px;
+  padding: 10px;
+  border-radius: var(--radius-outer);
+  background: var(--studio-panel);
+  border: 1px solid var(--studio-border);
+  box-shadow: var(--shadow-card);
+  position: relative;
+  animation: subtleEnter var(--dur-calm) var(--ease-calm) both;
+  transition:
+    transform var(--dur-calm) var(--ease-calm),
+    border-color var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-calm) var(--ease-calm),
+    background var(--dur-ui) var(--ease-calm);
+}
+
+.pin-card:hover {
+  background: var(--studio-surface-pure);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.pin-card.is-focused {
+  background: var(--studio-surface-pure);
+  border-color: rgba(250, 161, 100, 0.55);
+  box-shadow:
+    0 0 0 2px rgba(250, 161, 100, 0.22),
+    var(--shadow-card-hover);
+}
+
+.pin-card.is-recording-target {
+  background: var(--studio-surface-pure);
+  border-color: var(--studio-accent);
+  box-shadow:
+    0 0 0 3px rgba(250, 161, 100, 0.36),
+    0 18px 42px rgba(250, 161, 100, 0.14);
+}
+
+/* Warm Peach Region Highlight Boxes (restrained & clean) */
+.pin-region-box {
+  position: absolute;
+  border: 2px solid var(--studio-accent);
+  background: rgba(250, 161, 100, 0.14);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 4px 14px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+  border-radius: 8px;
+}
+
+.pin-region-box.saved {
+  border-color: rgba(250, 161, 100, 0.78);
+  border-style: dashed;
+  background: rgba(250, 161, 100, 0.06);
+  opacity: 0;
+  transition: opacity var(--dur-ui) var(--ease-calm);
+}
+
+.pin-card:hover .pin-region-box.saved,
+.pin-card.show-boxes .pin-region-box.saved {
+  opacity: 1;
+}
+
+.pin-region-tag {
+  position: absolute;
+  top: -22px;
+  left: 0;
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+  font-family: var(--font-mono);
+  font-variant-numeric: slashed-zero tabular-nums;
+  font-size: 9.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.pin-kind-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(10px);
+  color: var(--studio-text);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm);
+}
+
+.pin-card:hover .pin-kind-pill,
+.pin-card.is-recording-target .pin-kind-pill,
+.pin-kind-pill.always-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.pin-live-badge {
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+}
+
+.pin-live-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--studio-accent);
+  animation: recPulse 1.1s ease-in-out infinite;
+}
+
+.pin-delete-btn {
+  pointer-events: auto;
+  opacity: 0;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
+  color: var(--studio-text);
+  border: 1px solid rgba(44, 44, 44, 0.08);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition:
+    opacity var(--dur-ui) var(--ease-calm),
+    background var(--dur-ui) var(--ease-calm),
+    color var(--dur-ui) var(--ease-calm);
+}
+
+.pin-delete-btn:hover {
+  background: var(--studio-ink-strong);
+  color: #ffffff;
+}
+
+.pin-card:hover .pin-delete-btn {
+  opacity: 1;
+}
+
+.pin-title-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  background: #efefef;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--studio-text);
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pin-note-preview {
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--studio-text);
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #f4f4f3;
+  border-left: 2.5px solid var(--studio-faint);
+}
+
+.pin-note-preview.keep {
+  border-left-color: var(--studio-accent);
+  background: rgba(250, 161, 100, 0.08);
+}
+
+.pin-note-preview.avoid {
+  border-left-color: var(--studio-avoid);
+  background: var(--studio-avoid-bg);
+}
+
+.pin-card:focus-within .pin-delete-btn {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .pin-delete-btn {
+    opacity: 1;
+  }
+}

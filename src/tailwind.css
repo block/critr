@@ -1,7 +1,18 @@
 /* Keep the studio's native element defaults. Utilities override component styles. */
 @layer theme, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "./styles.css" layer(components);
+@import "./styles/base.css" layer(components);
+@import "./styles/workspace.css" layer(components);
+@import "./styles/buttons.css" layer(components);
+@import "./styles/pins.css" layer(components);
+@import "./styles/gallery.css" layer(components);
+@import "./styles/notes.css" layer(components);
+@import "./styles/tools.css" layer(components);
+@import "./styles/recorder.css" layer(components);
+@import "./styles/dialogs.css" layer(components);
+@import "./styles/discovery.css" layer(components);
+@import "./styles/results.css" layer(components);
+@import "./styles/compact.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @source "./**/*.tsx";
 

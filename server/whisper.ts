@@ -6,18 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { Segment, Stance, TimelineEvent, Transcript } from '../src/model.ts';
+import { resolveBin } from './binaries.ts';
 
 const execFileAsync = promisify(execFile);
-
-function resolveBin(envKey: string, name: string): string {
-  const configured = process.env[envKey];
-  if (configured) return configured;
-  for (const dir of ['/opt/homebrew/bin', '/usr/local/bin']) {
-    const candidate = path.join(dir, name);
-    if (fsSync.existsSync(candidate)) return candidate;
-  }
-  return name;
-}
 
 function resolveModelPath() {
   if (process.env.WHISPER_MODEL_PATH) return process.env.WHISPER_MODEL_PATH;

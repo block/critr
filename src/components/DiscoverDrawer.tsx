@@ -1,16 +1,9 @@
-import type React from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Angle, Candidate, DiscoveryResult } from '../discovery.ts';
-import * as api from '../lib/api.ts';
-import { type Board, errorMessage, type Item } from '../model.ts';
+import { type Discovery, type DiscoveryProps, useDiscovery } from '../hooks/useDiscovery.ts';
+import DiscoveryResults from './DiscoveryResults.tsx';
 import {
   ArrowClockwise,
   ArrowCounterClockwise,
   ArrowRight,
-  ArrowSquareOut,
-  Check,
-  FilmStrip,
-  Plus,
   SlidersHorizontal,
   Sparkle,
   X
@@ -23,216 +16,35 @@ const SOURCE_PRESETS = [
   { id: 'openverse', label: 'Openverse' }
 ];
 
-interface DiscoverDrawerProps {
-  board: Board;
-  onClose: () => void;
-  onPinnedItem: (id: string, item: Item) => void;
-  showToast: (message: string) => void;
-}
-
-export default function DiscoverDrawer({
-  board,
-  onClose,
-  onPinnedItem,
-  showToast
-}: DiscoverDrawerProps) {
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [result, setResult] = useState<DiscoveryResult | null>(null);
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [angles, setAngles] = useState<Angle[]>([]);
-  const [anglesOpen, setAnglesOpen] = useState(false);
-  const [anglesEdited, setAnglesEdited] = useState(false);
-  const [sourcePreset, setSourcePreset] = useState('auto');
-  const [extraPrompt, setExtraPrompt] = useState('');
-  const [pinningIds, setPinningIds] = useState(() => new Set<string>());
-  const [pinnedIds, setPinnedIds] = useState(() => new Set<string>());
-
-  const seenUrlsRef = useRef(new Set<string>());
-  const passedNotesRef = useRef<string[]>([]);
-  const lastBoardIdRef = useRef<string | null>(null);
-
-  const runDiscover = useCallback(
-    async ({
-      preset = sourcePreset,
-      steer = extraPrompt,
-      customAngles = null,
-      freshBatch = false
-    }: {
-      preset?: string;
-      steer?: string;
-      customAngles?: Angle[] | null;
-      freshBatch?: boolean;
-    } = {}) => {
-      if (!board?.id) return;
-      setLoading(true);
-      setError('');
-      try {
-        const excludeUrls = freshBatch ? Array.from(seenUrlsRef.current) : [];
-        const data = await api.discoverBoardReferences(board.id, {
-          sourcePreset: preset,
-          extraPrompt: steer.trim(),
-          customAngles,
-          excludeUrls,
-          passedNotes: passedNotesRef.current.slice(-8),
-          limit: 12
-        });
-        setResult(data);
-        setAngles(data.angles || []);
-        setCandidates(data.candidates || []);
-        for (const c of data.candidates || []) {
-          if (c.image) seenUrlsRef.current.add(c.image);
-          if (c.sourceUrl) seenUrlsRef.current.add(c.sourceUrl);
-        }
-      } catch (err) {
-        setError(errorMessage(err) || 'Discovery failed');
-      } finally {
-        setLoading(false);
-      }
-    },
-    [board?.id, sourcePreset, extraPrompt]
-  );
-
-  // Auto-run when opened or when active board changes
-  useEffect(() => {
-    if (!board?.id) return;
-    if (lastBoardIdRef.current !== board.id) {
-      lastBoardIdRef.current = board.id;
-      seenUrlsRef.current = new Set<string>();
-      passedNotesRef.current = [];
-      setPinnedIds(new Set<string>());
-      setAnglesEdited(false);
-      setExtraPrompt('');
-      setSourcePreset('auto');
-      runDiscover({ preset: 'auto', steer: '', customAngles: null, freshBatch: false });
-    }
-  }, [board?.id, runDiscover]);
-
-  const handleSteerSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setAnglesEdited(false);
-    runDiscover({
-      preset: sourcePreset,
-      steer: extraPrompt,
-      customAngles: null,
-      freshBatch: false
-    });
-  };
-
-  const handlePresetChange = (presetId: string) => {
-    setSourcePreset(presetId);
-    runDiscover({
-      preset: presetId,
-      steer: extraPrompt,
-      customAngles: anglesEdited ? angles : null,
-      freshBatch: false
-    });
-  };
-
-  const handleAngleChange = (idx: number, nextQuery: string) => {
-    setAnglesEdited(true);
-    setAngles((prev) => prev.map((a, i) => (i === idx ? { ...a, query: nextQuery } : a)));
-  };
-
-  const handleApplyAngles = (e: React.FormEvent) => {
-    e.preventDefault();
-    runDiscover({
-      preset: sourcePreset,
-      steer: extraPrompt,
-      customAngles: angles,
-      freshBatch: false
-    });
-  };
-
-  const handleResetAngles = () => {
-    setAnglesEdited(false);
-    runDiscover({
-      preset: sourcePreset,
-      steer: extraPrompt,
-      customAngles: null,
-      freshBatch: false
-    });
-  };
-
-  const handlePin = async (cand: Candidate) => {
-    if (!board?.id || pinningIds.has(cand.id) || pinnedIds.has(cand.id)) return;
-    setPinningIds((prev) => new Set(prev).add(cand.id));
-    try {
-      const targetUrl = cand.mediaUrl || cand.image;
-      const pin = api.importAssetUrl(board.id, targetUrl, cand.title || 'Discovered ref', {
-        fallbackUrl: cand.thumbnail || cand.image,
-        sourcePageUrl: cand.sourceUrl,
-        swatches: cand.swatches || []
-      });
-      const res = await api.trackBoardUpdate(board.id, pin);
-      setPinnedIds((prev) => new Set(prev).add(cand.id));
-      onPinnedItem(board.id, res.item);
-      showToast(`Pinned from ${cand.sourceName || 'Discover'}`);
-    } catch (err) {
-      showToast(`Could not pin: ${errorMessage(err)}`);
-    } finally {
-      setPinningIds((prev) => {
-        const next = new Set(prev);
-        next.delete(cand.id);
-        return next;
-      });
-    }
-  };
-
-  const handlePass = (cand: Candidate) => {
-    if (cand.image) seenUrlsRef.current.add(cand.image);
-    if (cand.sourceUrl) seenUrlsRef.current.add(cand.sourceUrl);
-    if (cand.matchedConcepts?.length) {
-      passedNotesRef.current.push(cand.matchedConcepts[0]);
-    }
-    setCandidates((prev) => prev.filter((c) => c.id !== cand.id));
-  };
-
+function SearchControls({
+  discovery,
+  board
+}: {
+  discovery: Discovery;
+  board: DiscoveryProps['board'];
+}) {
+  const {
+    loading,
+    handleSteerSubmit,
+    extraPrompt,
+    setExtraPrompt,
+    sourcePreset,
+    handlePresetChange,
+    anglesOpen,
+    setAnglesOpen,
+    result,
+    angles,
+    anglesEdited,
+    handleApplyAngles,
+    handleResetAngles,
+    handleAngleChange
+  } = discovery;
   const critiqueCount = (board?.critiques || []).reduce(
     (sum, c) => sum + (c.segments?.length || 0),
     0
   );
-
   return (
-    <aside className="discover-drawer" aria-label="Find more visual references">
-      <div className="drawer-head">
-        <div className="flex items-center gap-2">
-          <h3>Find More</h3>
-          {result && !loading && (
-            <span className="rounded-pill bg-[rgba(44,44,44,0.06)] px-2 py-0.5 font-mono text-detail text-muted">
-              {candidates.length} {candidates.length === 1 ? 'hit' : 'hits'}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            className="circle-btn circle-btn-sm"
-            disabled={loading}
-            onClick={() =>
-              runDiscover({
-                preset: sourcePreset,
-                steer: extraPrompt,
-                customAngles: anglesEdited ? angles : null,
-                freshBatch: true
-              })
-            }
-            title="Pull a fresh batch"
-            aria-label="Pull a fresh batch"
-          >
-            <ArrowClockwise size={16} className={loading ? 'spin-icon' : ''} />
-          </button>
-          <button
-            type="button"
-            className="circle-btn circle-btn-sm"
-            onClick={onClose}
-            aria-label="Close Find More"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      </div>
-
+    <>
       {/* Natural steering bar */}
       <form className="discover-steer-form" onSubmit={handleSteerSubmit}>
         <Sparkle size={16} color="var(--studio-accent)" className="shrink-0" />
@@ -337,174 +149,50 @@ export default function DiscoverDrawer({
           </button>
         </form>
       )}
+    </>
+  );
+}
 
-      {/* Error state */}
-      {error && (
-        <div className="flex flex-col items-center gap-2.5 rounded-inner border border-solid border-hairline bg-white px-3.5 py-[18px] text-center text-control text-muted">
-          <p className="m-0 text-avoid">{error}</p>
+export default function DiscoverDrawer({
+  onClose,
+  ...props
+}: DiscoveryProps & { onClose: () => void }) {
+  const discovery = useDiscovery(props);
+  const { result, loading, candidates, nextBatch } = discovery;
+  return (
+    <aside className="discover-drawer" aria-label="Find more visual references">
+      <div className="drawer-head">
+        <div className="flex items-center gap-2">
+          <h3>Find More</h3>
+          {result && !loading && (
+            <span className="rounded-pill bg-[rgba(44,44,44,0.06)] px-2 py-0.5 font-mono text-detail text-muted">
+              {candidates.length} {candidates.length === 1 ? 'hit' : 'hits'}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            className="btn btn-sm"
-            onClick={() => runDiscover({ freshBatch: false })}
+            className="circle-btn circle-btn-sm"
+            disabled={loading}
+            onClick={nextBatch}
+            title="Pull a fresh batch"
+            aria-label="Pull a fresh batch"
           >
-            Try again
+            <ArrowClockwise size={16} className={loading ? 'spin-icon' : ''} />
           </button>
-        </div>
-      )}
-
-      {/* Loading skeleton */}
-      {loading && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2 p-0.5 text-caption text-muted">
-            <span className="rec-dot" />
-            <span>Synthesizing angles & palette-ranking references…</span>
-          </div>
-          <div className="columns-2 gap-x-[11px]">
-            {Array.from({ length: 6 }, (_, slot) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: The loading skeleton has six fixed positions and no data identity.
-              <div key={slot} className="discover-skeleton h-[156px] even:h-[196px]" />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Results masonry grid */}
-      {!loading && !error && candidates.length > 0 && (
-        <>
-          <div className="columns-2 gap-x-[11px]">
-            {candidates.map((cand) => {
-              const isPinning = pinningIds.has(cand.id);
-              const isPinned = pinnedIds.has(cand.id);
-              return (
-                <article key={cand.id} className={`discover-card ${isPinned ? 'is-pinned' : ''}`}>
-                  <div className="discover-card-media">
-                    <img
-                      src={cand.thumbnail || cand.image}
-                      alt={cand.title || 'Discovered reference'}
-                      loading="lazy"
-                      onError={(e) => {
-                        if (cand.image && e.currentTarget.src !== cand.image) {
-                          e.currentTarget.src = cand.image;
-                        }
-                      }}
-                    />
-
-                    {cand.kind === 'video' && (
-                      <span className="discover-kind-badge">
-                        <FilmStrip size={14} />
-                        <span>Motion</span>
-                      </span>
-                    )}
-
-                    <div className="discover-card-overlay">
-                      <button
-                        type="button"
-                        className={`discover-pin-btn ${isPinned ? 'pinned' : ''}`}
-                        disabled={isPinning || isPinned}
-                        onClick={() => handlePin(cand)}
-                      >
-                        {isPinned ? (
-                          <>
-                            <Check size={15} />
-                            <span>Pinned</span>
-                          </>
-                        ) : (
-                          <>
-                            <Plus size={15} />
-                            <span>{isPinning ? 'Pinning…' : 'Pin'}</span>
-                          </>
-                        )}
-                      </button>
-
-                      {!isPinned && (
-                        <button
-                          type="button"
-                          className="discover-pass-btn"
-                          onClick={() => handlePass(cand)}
-                          title="Pass — steer away from this look"
-                          aria-label="Pass"
-                        >
-                          <X size={15} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 px-[9px] py-2">
-                    <div className="discover-card-reason" title={cand.title}>
-                      {cand.reason}
-                    </div>
-                    <div className="flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-[3px]">
-                        {(cand.swatches || []).slice(0, 3).map((hex) => (
-                          <span
-                            key={hex}
-                            className="size-[9px] rounded-[50%] border border-solid border-[rgba(44,44,44,0.12)]"
-                            style={{ backgroundColor: hex }}
-                            title={hex}
-                          />
-                        ))}
-                      </div>
-                      <a
-                        className="discover-source-link"
-                        href={cand.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`Open on ${cand.sourceName}`}
-                      >
-                        <span>{cand.sourceName}</span>
-                        <ArrowSquareOut size={14} />
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
           <button
             type="button"
-            className="btn btn-sm w-full justify-center"
-            onClick={() =>
-              runDiscover({
-                preset: sourcePreset,
-                steer: extraPrompt,
-                customAngles: anglesEdited ? angles : null,
-                freshBatch: true
-              })
-            }
+            className="circle-btn circle-btn-sm"
+            onClick={onClose}
+            aria-label="Close Find More"
           >
-            <ArrowClockwise size={15} />
-            <span>Pull fresh batch</span>
-          </button>
-        </>
-      )}
-
-      {/* Empty state after passing everything or no matches */}
-      {!loading && !error && result && candidates.length === 0 && (
-        <div className="flex flex-col items-center gap-2.5 rounded-inner border border-solid border-hairline bg-white px-3.5 py-[18px] text-center text-control text-muted">
-          <p className="m-0">
-            No fresh hits left in this batch. Try pulling another batch or steering with a few
-            keywords above.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => {
-              seenUrlsRef.current = new Set<string>();
-              runDiscover({
-                preset: sourcePreset,
-                steer: extraPrompt,
-                customAngles: null,
-                freshBatch: false
-              });
-            }}
-          >
-            <ArrowClockwise size={15} />
-            <span>Refresh ideas</span>
+            <X size={18} />
           </button>
         </div>
-      )}
+      </div>
+      <SearchControls discovery={discovery} board={props.board} />
+      <DiscoveryResults discovery={discovery} />
     </aside>
   );
 }
