@@ -1,0 +1,133 @@
+/* ==========================================================================
+   Discover ("Find More") Side Drawer
+   ========================================================================== */
+.discover-drawer {
+  width: 428px;
+  flex-shrink: 0;
+  margin: 12px 24px 24px 0;
+  border-radius: var(--radius-outer);
+  border: 1px solid var(--studio-border);
+  background: var(--studio-panel);
+  box-shadow: var(--shadow-card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(100vh - 96px);
+  position: sticky;
+  top: 80px;
+  overflow-y: auto;
+  animation: subtleEnter var(--dur-calm) var(--ease-calm) both;
+}
+
+.discover-steer-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 5px 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--studio-surface-pure);
+  border: 1px solid var(--studio-border);
+  transition:
+    border-color var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
+}
+
+.discover-steer-form:focus-within {
+  border-color: var(--studio-border-strong);
+  box-shadow: 0 0 0 3px rgba(250, 161, 100, 0.14);
+}
+
+.discover-steer-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: var(--studio-text);
+  outline: none;
+}
+
+.discover-steer-input::placeholder {
+  color: var(--studio-subtle);
+}
+
+.discover-preset-pill {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--studio-muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 180ms var(--ease-calm);
+}
+
+.discover-preset-pill:hover:not(:disabled) {
+  background: rgba(44, 44, 44, 0.05);
+  color: var(--studio-text);
+}
+
+.discover-preset-pill.active {
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+}
+
+.discover-angles-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-surface-pure);
+  color: var(--studio-muted);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 180ms var(--ease-calm);
+}
+
+.discover-angles-toggle:hover,
+.discover-angles-toggle.active {
+  border-color: var(--studio-border-strong);
+  color: var(--studio-text);
+}
+
+.discover-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: transparent;
+  color: var(--studio-muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.discover-link-btn:hover {
+  color: var(--studio-text);
+}
+
+.discover-angle-input {
+  width: 100%;
+  border: 1px solid var(--studio-border);
+  background: var(--studio-panel);
+  border-radius: 9px;
+  padding: 6px 9px;
+  font-size: 12px;
+  color: var(--studio-text);
+  outline: none;
+  transition:
+    border-color 180ms var(--ease-calm),
+    background 180ms var(--ease-calm);
+}
+
+.discover-angle-input:focus {
+  border-color: var(--studio-border-strong);
+  background: var(--studio-surface-pure);
+}

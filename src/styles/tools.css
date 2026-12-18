@@ -1,0 +1,128 @@
+/* ==========================================================================
+   Floating Director Dock + Staggered Action Tray (Animation Ref Homage)
+   ========================================================================== */
+.director-dock-wrap {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: calc(100vw - 32px);
+}
+
+/* Staggered frosted tiles revealed by clicking circular + */
+
+.action-tile {
+  width: 128px;
+  height: 112px;
+  padding: 14px;
+  border-radius: var(--radius-outer);
+  border: 1px solid rgba(44, 44, 44, 0.08);
+  background: rgba(235, 234, 232, 0.86);
+  backdrop-filter: blur(18px);
+  color: var(--studio-ink-strong);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(28, 26, 24, 0.08);
+  animation: trayRise 380ms var(--ease-calm) both;
+  transition:
+    background var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
+}
+
+.action-tile:nth-child(2) {
+  animation-delay: 55ms;
+}
+
+.action-tile:nth-child(3) {
+  animation-delay: 110ms;
+}
+
+.action-tile:hover:not(:disabled) {
+  background: var(--studio-surface-pure);
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px rgba(28, 26, 24, 0.12);
+}
+
+.action-url-pop {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--studio-surface-pure);
+  border: 1px solid var(--studio-border-strong);
+  box-shadow: var(--shadow-float);
+  animation: trayRise 320ms var(--ease-calm) both;
+}
+
+.action-url-pop > svg,
+.action-url-pop > button {
+  flex-shrink: 0;
+}
+
+.critique-hud {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 8px;
+  height: 50px;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--studio-glass-strong);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--studio-border);
+  box-shadow: var(--shadow-float);
+  transition:
+    background var(--dur-calm) var(--ease-calm),
+    border-color var(--dur-calm) var(--ease-calm),
+    box-shadow var(--dur-calm) var(--ease-calm);
+}
+
+.critique-hud.is-recording {
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+  border-color: rgba(250, 161, 100, 0.5);
+  box-shadow:
+    0 0 0 3px rgba(250, 161, 100, 0.22),
+    0 18px 46px rgba(23, 23, 23, 0.26);
+  padding: 6px 8px 6px 10px;
+}
+
+.hud-add-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: var(--studio-ink-strong);
+  color: #fafafa;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
+}
+
+.hud-add-btn:hover {
+  background: #2f2f2f;
+  box-shadow: 0 4px 14px rgba(23, 23, 23, 0.2);
+}
+
+.hud-add-btn:active {
+  transform: scale(0.94);
+}

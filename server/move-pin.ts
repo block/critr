@@ -10,11 +10,60 @@ export interface MoveStorage {
   writeBoard(board: Board): Promise<unknown>;
   queueBoardWrite<T>(id: string, write: () => Promise<T>): Promise<T>;
 }
+
 interface JournalEntry {
   source: Board;
   destination: Board;
   file: string;
   writing?: Promise<void> | null;
+}
+
+type CopyMedia = (file: string) => Promise<string>;
+
+async function copyFrame(segment: Segment, frames: Segment[], copyMedia: CopyMedia) {
+  let keyframeFile: string | undefined;
+  // Legacy segments may share a cache filename for different frames.
+  const uniqueFrame =
+    segment.keyframeFile &&
+    !frames.some(
+      (other) =>
+        other.keyframeFile === segment.keyframeFile &&
+        (other.itemId !== segment.itemId || other.mediaTime !== segment.mediaTime)
+    );
+  if (uniqueFrame && segment.keyframeFile) {
+    keyframeFile = await copyMedia(segment.keyframeFile).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+      return undefined;
+    });
+  }
+  return keyframeFile;
+}
+
+async function splitCritiques(source: Board, itemId: string, newId: string, copyMedia: CopyMedia) {
+  const frames = source.critiques.flatMap((critique) => critique.segments);
+  const linked: Critique[] = [];
+  const remaining: Critique[] = [];
+  for (const critique of source.critiques) {
+    const keep: Segment[] = [];
+    const transfer: Segment[] = [];
+    for (const segment of critique.segments) {
+      if (segment.itemId !== itemId) {
+        keep.push(segment);
+        continue;
+      }
+      const keyframeFile = await copyFrame(segment, frames, copyMedia);
+      transfer.push({
+        ...segment,
+        id: `seg_${randomUUID()}`,
+        itemId: newId,
+        keyframeFile
+      });
+    }
+    if (transfer.length)
+      linked.push({ ...critique, id: `crit_${randomUUID()}`, segments: transfer });
+    if (keep.length || !transfer.length) remaining.push({ ...critique, segments: keep });
+  }
+  return { linked, remaining };
 }
 
 export function createPinMoves({
@@ -56,115 +105,73 @@ export function createPinMoves({
       await finish(record);
     }
   }
+  async function transfer(sourceId: string, { itemId, destinationId, operationId }: MoveRequest) {
+    const source = await readBoard(sourceId);
+    const previous = source.pinMoves?.[operationId];
+    if (previous) {
+      return previous.id === destinationId && previous.itemId === itemId ? previous : null;
+    }
+    const item = source.items.find((entry) => entry.id === itemId);
+    if (!item) return null;
+    const destination = await readBoard(destinationId);
+    const from = path.join(boardDir(sourceId), 'media');
+    const to = path.join(boardDir(destinationId), 'media');
+    const copied: string[] = [];
+    const copyMedia = async (file: string) => {
+      const name = `${randomUUID()}${path.extname(file)}`;
+      await fs.copyFile(path.join(from, path.basename(file)), path.join(to, name));
+      copied.push(name);
+      return name;
+    };
 
-  function move(
-    sourceId: string,
-    { itemId, destinationId, operationId }: MoveRequest
-  ): Promise<MovedPin | null> {
-    const [first, second] = [sourceId, destinationId].sort();
-    return queueBoardWrite(first, () =>
-      queueBoardWrite(second, async () => {
-        const source = await readBoard(sourceId);
-        const previous = source.pinMoves?.[operationId];
-        if (previous) {
-          return previous.id === destinationId && previous.itemId === itemId ? previous : null;
+    const file = path.join(journalDir, `${sourceId}-${operationId}.json`);
+    const temporary = `${file}.${randomUUID()}.tmp`;
+    let moved: MovedPin;
+    let record: Omit<JournalEntry, 'file'>;
+    try {
+      await fs.mkdir(to, { recursive: true });
+      const pin = {
+        ...item,
+        id: destination.items.some((entry) => entry.id === itemId)
+          ? `item_${randomUUID()}`
+          : itemId,
+        filename: await copyMedia(item.filename),
+        poster: item.poster ? await copyMedia(item.poster) : item.poster
+      };
+      const { linked, remaining } = await splitCritiques(source, itemId, pin.id, copyMedia);
+      moved = { id: destinationId, title: destination.title, itemId };
+      record = {
+        source: {
+          ...source,
+          items: source.items.filter((entry) => entry.id !== itemId),
+          critiques: remaining,
+          pinMoves: { ...source.pinMoves, [operationId]: moved }
+        },
+        destination: {
+          ...destination,
+          items: [...destination.items, pin],
+          critiques: [...destination.critiques, ...linked]
         }
-        const item = source.items.find((entry) => entry.id === itemId);
-        if (!item) return null;
-        const destination = await readBoard(destinationId);
-        const from = path.join(boardDir(sourceId), 'media');
-        const to = path.join(boardDir(destinationId), 'media');
-        const copied: string[] = [];
-        const copyMedia = async (file: string) => {
-          const name = `${randomUUID()}${path.extname(file)}`;
-          await fs.copyFile(path.join(from, path.basename(file)), path.join(to, name));
-          copied.push(name);
-          return name;
-        };
+      };
+      await fs.writeFile(temporary, JSON.stringify(record), { flag: 'wx' });
+      await fs.rename(temporary, file);
+    } catch (error) {
+      await Promise.allSettled([
+        fs.rm(temporary, { force: true }),
+        ...copied.map((name) => fs.rm(path.join(to, name), { force: true }))
+      ]);
+      throw error;
+    }
 
-        const file = path.join(journalDir, `${sourceId}-${operationId}.json`);
-        const temporary = `${file}.${randomUUID()}.tmp`;
-        let moved: MovedPin;
-        let record: Omit<JournalEntry, 'file'>;
-        try {
-          await fs.mkdir(to, { recursive: true });
-          const pin = {
-            ...item,
-            id: destination.items.some((entry) => entry.id === itemId)
-              ? `item_${randomUUID()}`
-              : itemId,
-            filename: await copyMedia(item.filename),
-            poster: item.poster ? await copyMedia(item.poster) : item.poster
-          };
-          const frames = source.critiques.flatMap((critique) => critique.segments);
-          const linked: Critique[] = [];
-          const remaining: Critique[] = [];
-          for (const critique of source.critiques) {
-            const keep: Segment[] = [];
-            const transfer: Segment[] = [];
-            for (const segment of critique.segments) {
-              if (segment.itemId !== itemId) {
-                keep.push(segment);
-                continue;
-              }
-              let keyframeFile: string | undefined;
-              // Legacy segments may share a cache filename for different frames.
-              const uniqueFrame =
-                segment.keyframeFile &&
-                !frames.some(
-                  (other) =>
-                    other.keyframeFile === segment.keyframeFile &&
-                    (other.itemId !== segment.itemId || other.mediaTime !== segment.mediaTime)
-                );
-              if (uniqueFrame && segment.keyframeFile) {
-                keyframeFile = await copyMedia(segment.keyframeFile).catch((error) => {
-                  if (error.code !== 'ENOENT') throw error;
-                  return undefined;
-                });
-              }
-              transfer.push({
-                ...segment,
-                id: `seg_${randomUUID()}`,
-                itemId: pin.id,
-                keyframeFile
-              });
-            }
-            if (transfer.length)
-              linked.push({ ...critique, id: `crit_${randomUUID()}`, segments: transfer });
-            if (keep.length || !transfer.length) remaining.push({ ...critique, segments: keep });
-          }
-
-          moved = { id: destinationId, title: destination.title, itemId };
-          record = {
-            source: {
-              ...source,
-              items: source.items.filter((entry) => entry.id !== itemId),
-              critiques: remaining,
-              pinMoves: { ...source.pinMoves, [operationId]: moved }
-            },
-            destination: {
-              ...destination,
-              items: [...destination.items, pin],
-              critiques: [...destination.critiques, ...linked]
-            }
-          };
-          await fs.writeFile(temporary, JSON.stringify(record), { flag: 'wx' });
-          await fs.rename(temporary, file);
-        } catch (error) {
-          await Promise.allSettled([
-            fs.rm(temporary, { force: true }),
-            ...copied.map((name) => fs.rm(path.join(to, name), { force: true }))
-          ]);
-          throw error;
-        }
-
-        const entry = { ...record, file };
-        pending.set(sourceId, entry);
-        pending.set(destinationId, entry);
-        await finish(entry);
-        return moved;
-      })
-    );
+    const entry = { ...record, file };
+    pending.set(sourceId, entry);
+    pending.set(destinationId, entry);
+    await finish(entry);
+    return moved;
+  }
+  function move(sourceId: string, request: MoveRequest): Promise<MovedPin | null> {
+    const [first, second] = [sourceId, request.destinationId].sort();
+    return queueBoardWrite(first, () => queueBoardWrite(second, () => transfer(sourceId, request)));
   }
 
   return { move, recover, recoverBoard };

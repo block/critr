@@ -1,0 +1,161 @@
+import type React from 'react';
+import { useRef, useState } from 'react';
+import { mediaUrl } from '../lib/api.ts';
+import type { Box, Segment } from '../model.ts';
+import { ImageIcon } from './icons.tsx';
+import { type CardProps, PinActions, type PinEvents, SelectPin } from './PinControls.tsx';
+
+export default function ImagePinCard({
+  item,
+  index,
+  boardId,
+  isFocused,
+  isRecording,
+  showSavedBoxes,
+  notes,
+  liveBox,
+  onFocus,
+  onRegionBox,
+  onDelete,
+  onMove
+}: CardProps & Pick<PinEvents, 'onRegionBox'> & { showSavedBoxes: boolean; liveBox: Box | null }) {
+  const [dragBox, setDragBox] = useState<Box | null>(null);
+  const startRef = useRef<Pick<Box, 'x' | 'y'> | null>(null);
+
+  const getNorm = (e: React.MouseEvent) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+    };
+  };
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return;
+    onFocus(item);
+    const pt = getNorm(e);
+    startRef.current = pt;
+    setDragBox({ x: pt.x, y: pt.y, w: 0, h: 0 });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!startRef.current) return;
+    const pt = getNorm(e);
+    const s = startRef.current;
+    setDragBox({
+      x: Math.min(s.x, pt.x),
+      y: Math.min(s.y, pt.y),
+      w: Math.abs(pt.x - s.x),
+      h: Math.abs(pt.y - s.y)
+    });
+  };
+
+  const finishDrag = () => {
+    if (!startRef.current) return;
+    const finalBox = dragBox;
+    startRef.current = null;
+    setDragBox(null);
+    if (finalBox && finalBox.w > 0.04 && finalBox.h > 0.04) {
+      onRegionBox(item, finalBox);
+    }
+  };
+
+  const savedBoxes = notes.filter((n): n is Segment & { box: Box } => Boolean(n.box));
+
+  return (
+    <article
+      className={`pin-card ${isFocused ? (isRecording ? 'is-recording-target' : 'is-focused') : ''} ${showSavedBoxes ? 'show-boxes' : ''}`}
+      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+      onMouseEnter={() => onFocus(item)}
+    >
+      <SelectPin item={item} onFocus={onFocus} />
+      <figure
+        className="relative m-0 overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
+        aria-label={`Select a detail on ${item.title}`}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={finishDrag}
+        onMouseLeave={finishDrag}
+      >
+        <img
+          className="block h-auto max-h-[540px] w-full rounded-inner object-cover"
+          src={mediaUrl(boardId, item.filename)}
+          alt={item.title}
+          draggable={false}
+        />
+
+        {savedBoxes.map((n, idx) => (
+          <div
+            key={n.id}
+            className="pin-region-box saved"
+            style={{
+              left: `${n.box.x * 100}%`,
+              top: `${n.box.y * 100}%`,
+              width: `${n.box.w * 100}%`,
+              height: `${n.box.h * 100}%`
+            }}
+          >
+            <span className="pin-region-tag">0{idx + 1}</span>
+          </div>
+        ))}
+
+        {liveBox && (
+          <div
+            className="pin-region-box"
+            style={{
+              left: `${liveBox.x * 100}%`,
+              top: `${liveBox.y * 100}%`,
+              width: `${liveBox.w * 100}%`,
+              height: `${liveBox.h * 100}%`
+            }}
+          >
+            <span className="pin-region-tag">DETAIL</span>
+          </div>
+        )}
+
+        {dragBox && dragBox.w > 0.01 && (
+          <div
+            className="pin-region-box"
+            style={{
+              left: `${dragBox.x * 100}%`,
+              top: `${dragBox.y * 100}%`,
+              width: `${dragBox.w * 100}%`,
+              height: `${dragBox.h * 100}%`
+            }}
+          />
+        )}
+
+        <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between">
+          <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
+            <ImageIcon size={14} />
+            <span>{isFocused && isRecording ? 'Talking · drag to box' : 'Drag to box detail'}</span>
+          </span>
+          <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
+        </div>
+      </figure>
+
+      <div className="flex flex-col gap-2 px-1.5 pt-3 pb-1">
+        <div className="flex items-center justify-between gap-2.5">
+          <span className="pin-title-pill">{item.title}</span>
+          {item.palette && item.palette.length > 0 && (
+            <span className="relative inline-flex items-center gap-1">
+              {item.palette.slice(0, 4).map((hex) => (
+                <span
+                  key={hex}
+                  className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]"
+                  style={{ background: hex }}
+                  title={hex}
+                />
+              ))}
+            </span>
+          )}
+        </div>
+        {notes.slice(0, 2).map((n) => (
+          <div key={n.id} className={`pin-note-preview ${n.stance}`}>
+            “{n.text}”
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}

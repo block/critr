@@ -1,0 +1,44 @@
+@media (max-width: 640px) {
+  .topbar {
+    height: auto;
+    min-height: 68px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 8px;
+    padding: 8px 12px;
+  }
+
+  .topbar-right .btn {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+
+  .boards-popover {
+    left: 0;
+    right: auto;
+  }
+
+  .critique-drawer,
+  .discover-drawer {
+    position: fixed;
+    z-index: 30;
+    inset: 108px 12px 84px;
+    width: auto;
+    max-height: none;
+    margin: 0;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-card {
+    padding: 16px;
+  }
+
+  .toast {
+    max-width: calc(100% - 24px);
+    right: 12px;
+    overflow-wrap: anywhere;
+  }
+}

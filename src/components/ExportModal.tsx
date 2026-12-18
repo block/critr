@@ -11,23 +11,10 @@ interface ExportModalProps {
   onExported: (board: Board, path: string) => void;
 }
 
-export default function ExportModal({ board, onClose, onExported }: ExportModalProps) {
+function useContactSheet(board: Board) {
   const [contactSheet, setContactSheet] = useState<string | null>(null);
   const [rendering, setRendering] = useState(true);
-  const [exporting, setExporting] = useState(false);
-  const [result, setResult] = useState<ExportResult | null>(null);
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [error, setError] = useState('');
   const [previewError, setPreviewError] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-
   useEffect(() => {
     let alive = true;
     setRendering(true);
@@ -49,7 +36,23 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
       alive = false;
     };
   }, [board]);
+  return { contactSheet, rendering, previewError };
+}
 
+export default function ExportModal({ board, onClose, onExported }: ExportModalProps) {
+  const { contactSheet, rendering, previewError } = useContactSheet(board);
+  const [exporting, setExporting] = useState(false);
+  const [result, setResult] = useState<ExportResult | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   const handleExport = async () => {
     setExporting(true);
     setError('');

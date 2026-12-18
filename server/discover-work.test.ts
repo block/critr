@@ -77,3 +77,41 @@ test('default search samples at most 18 unique thumbnails and covers each angle'
   assert.deepEqual(new Set(result.candidates.map((item) => item.angleId)), new Set(angles));
   assert.equal(result.candidates[0].angleId, 'paper');
 });
+
+test('Cosmos skips malformed and unsuitable tiles without losing later motion references', async (t) => {
+  function tile(id: number, media: object) {
+    return JSON.stringify({
+      __typename: 'ElementTileResult',
+      element: { id, generatedCaption: { text: '<b>Paper</b> } texture' }, media }
+    });
+  }
+  const image = { width: 640, height: 480, url: 'https://fixture.example/cover.jpg' };
+  const page = [
+    '{"__typename":"ElementTileResult",broken}',
+    tile(1, { ...image, notSafeForWorkStatus: 'UNSAFE' }),
+    tile(2, { ...image, width: 200 }),
+    tile(3, { ...image, width: 2400 }),
+    tile(4, { ...image, notSafeForWorkStatus: 'SAFE' }),
+    tile(5, {
+      __typename: 'Video',
+      thumbnail: { url: 'https://fixture.example/still.jpg?old=1' },
+      mux: { mp4Url: 'https://fixture.example/clip.mp4' }
+    })
+  ].join('');
+  t.mock.method(globalThis, 'fetch', async (url: string) =>
+    new URL(url).hostname === 'www.cosmos.so'
+      ? new Response(JSON.stringify(page))
+      : new Response(null, { status: 404 })
+  );
+  const { candidates } = await discoverReferences(board, {
+    sourcePreset: 'cosmos',
+    customAngles: [{ query: 'paper' }]
+  });
+  assert.equal(candidates.length, 2);
+  const imageHit = candidates.find((hit) => hit.kind === 'image');
+  const videoHit = candidates.find((hit) => hit.kind === 'video');
+  assert.equal(imageHit?.sourceUrl, 'https://www.cosmos.so/e/4');
+  assert.equal(imageHit?.caption, 'Paper } texture');
+  assert.equal(videoHit?.mediaUrl, 'https://fixture.example/clip.mp4');
+  assert.equal(videoHit?.thumbnail, 'https://fixture.example/still.jpg?format=webp&w=480');
+});
