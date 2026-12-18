@@ -74,6 +74,11 @@ CI runs these checks on pull requests and pushes to `main`. See [AGENTS.md](AGEN
 The test suite uses FFmpeg and a temporary loopback server. It does not require
 a Whisper model or API keys.
 
+For browser tests, build the app with `npm run build`, install Chromium once with
+`npx playwright install chromium`, then run `npm run test:e2e`. To use an existing
+Chrome installation, set `PLAYWRIGHT_CHANNEL=chrome`. Each test uses a fresh
+temporary home and a loopback server on an automatically assigned port.
+
 Tailwind CSS is integrated through Vite. Use the studio theme in `src/tailwind.css`
 for utilities and keep shared component states and animations in `src/styles/`.
 Preflight is intentionally omitted to preserve native form and dialog styles.

@@ -4,6 +4,8 @@
     "includes": [
       "src/**",
       "server/**",
+      "e2e/**",
+      "playwright.config.ts",
       "vite.config.ts",
       "package.json",
       "biome.json",
