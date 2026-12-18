@@ -1,9 +1,9 @@
-import { errorMessage, type Board, type ExportResult } from '../model.ts';
-import React, { useEffect, useRef, useState } from 'react';
-import { X, FolderOpen, Copy, Check, FileText, ImageIcon } from './icons.tsx';
+import { useEffect, useRef, useState } from 'react';
+import { exportBoard } from '../lib/api.ts';
 import { renderContactSheet } from '../lib/contactSheet.ts';
 import { exportFolderName } from '../lib/exportPath.ts';
-import { exportBoard } from '../lib/api.ts';
+import { type Board, type ExportResult, errorMessage } from '../model.ts';
+import { Check, Copy, FileText, FolderOpen, ImageIcon, X } from './icons.tsx';
 
 interface ExportModalProps {
   board: Board;
@@ -86,6 +86,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
     : '';
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape uses the native dialog cancel event. Only a backdrop click needs this handler.
     <dialog
       ref={dialogRef}
       className="modal-backdrop"
@@ -101,9 +102,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
       <div className="modal-card">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div
-              className="mb-1 font-mono text-[11px] tracking-[0.06em] text-muted slashed-zero"
-            >
+            <div className="mb-1 font-mono text-[11px] tracking-[0.06em] text-muted slashed-zero">
               EXPORT PACK
             </div>
             <h2
@@ -114,15 +113,14 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
             </h2>
             <p className="mx-0 mt-[5px] mb-0 text-ui text-muted">
               Writes directly to{' '}
-              <code
-                className="rounded-md bg-[#efefef] px-[7px] py-0.5 font-mono text-ink"
-              >
+              <code className="rounded-md bg-[#efefef] px-[7px] py-0.5 font-mono text-ink">
                 ~/moodboards/{exportFolderName(board)}/
               </code>{' '}
               for any agent to read.
             </p>
           </div>
           <button
+            type="button"
             className="circle-btn"
             onClick={handleClose}
             disabled={exporting}
@@ -149,17 +147,13 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
 
         {/* Contact sheet preview */}
         <div>
-          <div className="mb-2 text-caption text-muted">
-            Annotated Contact Sheet Preview
-          </div>
+          <div className="mb-2 text-caption text-muted">Annotated Contact Sheet Preview</div>
           {rendering ? (
             <div className="code-box">Rendering annotated contact-sheet.png…</div>
           ) : previewError ? (
             <p role="status">The contact sheet could not render. You can still export the pack.</p>
           ) : contactSheet ? (
-            <div
-              className="rounded-[18px] border border-solid border-hairline bg-white p-2"
-            >
+            <div className="rounded-[18px] border border-solid border-hairline bg-white p-2">
               <img
                 src={contactSheet}
                 alt="Contact sheet preview"
@@ -173,21 +167,22 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
           <div className="flex flex-col gap-3">
             <div className="export-success-box">
               <div>
-                <div className="text-ui font-semibold text-ink">
-                  Saved to local folder
-                </div>
-                <div
-                  className="mt-[3px] font-mono text-[11.5px] text-muted"
-                >
+                <div className="text-ui font-semibold text-ink">Saved to local folder</div>
+                <div className="mt-[3px] font-mono text-[11.5px] text-muted">
                   {result.exportPath}
                 </div>
               </div>
               <div className="flex gap-2">
-                <button className="btn btn-sm" onClick={() => copyText('path', result.exportPath)}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => copyText('path', result.exportPath)}
+                >
                   {copiedKey === 'path' ? <Check size={15} /> : <Copy size={15} />}
                   <span>{copiedKey === 'path' ? 'Copied Path' : 'Copy Path'}</span>
                 </button>
                 <button
+                  type="button"
                   className="btn btn-primary btn-sm"
                   onClick={() => copyText('prompt', agentPrompt)}
                 >
@@ -200,9 +195,7 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
             </div>
 
             <div>
-              <div className="mb-1.5 text-caption text-muted">
-                Generated DIRECTION.md
-              </div>
+              <div className="mb-1.5 text-caption text-muted">Generated DIRECTION.md</div>
               <div className="code-box">{result.markdown}</div>
             </div>
           </div>
@@ -210,10 +203,11 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
 
         {error && <p role="alert">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2.5">
-          <button className="btn" onClick={handleClose} disabled={exporting}>
+          <button type="button" className="btn" onClick={handleClose} disabled={exporting}>
             Close
           </button>
           <button
+            type="button"
             className="btn btn-primary"
             disabled={exporting || rendering}
             onClick={handleExport}
@@ -223,8 +217,8 @@ export default function ExportModal({ board, onClose, onExported }: ExportModalP
               {exporting
                 ? 'Writing to Disk…'
                 : result
-                ? 'Re-Export Folder'
-                : 'Export to ~/moodboards/'}
+                  ? 'Re-Export Folder'
+                  : 'Export to ~/moodboards/'}
             </span>
           </button>
         </div>

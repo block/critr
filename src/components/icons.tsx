@@ -1,11 +1,22 @@
 // SVG paths from Phosphor Icons v2.0.8 (https://github.com/phosphor-icons/core).
 // See public/PHOSPHOR_LICENSE.txt for the MIT license.
-import React from 'react';
+import type React from 'react';
 
 function createIcon(path: string) {
-  return function PhosphorIcon({ size = 24, ...props }: React.SVGProps<SVGSVGElement> & { size?: number }) {
+  // biome-ignore lint/correctness/noComponentHookFactories: Each SVG export is created once at module scope, outside render.
+  return function PhosphorIcon({
+    size = 24,
+    ...props
+  }: React.SVGProps<SVGSVGElement> & { size?: number }) {
     return (
-      <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" {...props}>
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 256 256"
+        fill="currentColor"
+        aria-hidden="true"
+        {...props}
+      >
         <path d={path} />
       </svg>
     );

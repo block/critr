@@ -1,21 +1,22 @@
-import type { Board, Box, Item, Segment } from '../model.ts';
-import React, { useMemo, useRef, useState } from 'react';
-import {
-  UploadSimple,
-  Sparkle,
-  Trash,
-  ArrowRight,
-  X,
-  Play,
-  PlayFilled,
-  Pause,
-  SpeakerHigh,
-  FilmStrip,
-  ImageIcon,
-  Bookmark
-} from './icons.tsx';
+import type React from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { mediaUrl } from '../lib/api.ts';
 import { soundEngine } from '../lib/soundEngine.ts';
+import type { Board, Box, Item, Segment } from '../model.ts';
+import {
+  ArrowRight,
+  Bookmark,
+  FilmStrip,
+  ImageIcon,
+  Pause,
+  Play,
+  PlayFilled,
+  Sparkle,
+  SpeakerHigh,
+  Trash,
+  UploadSimple,
+  X
+} from './icons.tsx';
 
 interface PinControls {
   onDelete: PinUpWallProps['onDeleteItem'];
@@ -31,9 +32,22 @@ interface CardProps extends PinControls {
   onFocus: PinUpWallProps['onFocusItem'];
 }
 
+// Put a native selection button behind the media and controls so the card's
+// remaining surface is clickable without nesting interactive elements.
+function SelectPin({ item, onFocus }: Pick<CardProps, 'item' | 'onFocus'>) {
+  return (
+    <button
+      type="button"
+      aria-label={`Select ${item.title}`}
+      className="absolute inset-0 w-full rounded-outer border-none bg-transparent p-0"
+      onClick={() => onFocus(item)}
+    />
+  );
+}
+
 function PinActions({ itemId, onDelete, onMove }: PinControls & { itemId: string }) {
   return (
-    <div className="flex flex-wrap gap-1.5" onMouseDown={(event) => event.stopPropagation()}>
+    <div className="relative z-1 flex flex-wrap gap-1.5">
       {onMove && (
         <button
           type="button"
@@ -83,7 +97,10 @@ function AudioPinCard({
     setPlaying(true);
     onSoundTrigger(item);
     await soundEngine.playOneShot(mediaUrl(boardId, item.filename), 0.85);
-    setTimeout(() => setPlaying(false), Math.min(2400, Math.max(350, (item.duration || 0.6) * 1000)));
+    setTimeout(
+      () => setPlaying(false),
+      Math.min(2400, Math.max(350, (item.duration || 0.6) * 1000))
+    );
   };
 
   const bars = item.waveform?.length ? item.waveform : Array<number>(36).fill(0.35);
@@ -93,9 +110,9 @@ function AudioPinCard({
       className={`pin-card ${isFocused ? (isRecording ? 'is-recording-target' : 'is-focused') : ''}`}
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
       onMouseEnter={() => onFocus(item)}
-      onClick={() => onFocus(item)}
     >
-      <div className={`audio-pad ${playing ? 'playing' : ''}`} onClick={handlePlay}>
+      <SelectPin item={item} onFocus={onFocus} />
+      <div className={`audio-pad relative ${playing ? 'playing' : ''}`}>
         <div className="flex items-center justify-between">
           <span
             className={`pin-kind-pill always-visible ${
@@ -112,9 +129,17 @@ function AudioPinCard({
           <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
         </div>
 
+        <button
+          type="button"
+          className="absolute inset-0 w-full cursor-pointer rounded-inner border-none bg-transparent p-0"
+          onClick={handlePlay}
+          aria-label="Play sound"
+          aria-description={item.title}
+        />
         <div className="flex h-[52px] items-center gap-[3px]">
           {bars.map((amp, i) => (
             <span
+              // biome-ignore lint/suspicious/noArrayIndexKey: Each bar represents a fixed time bin, including identical amplitudes.
               key={i}
               className="waveform-bar"
               style={{ height: `${Math.max(14, Math.round(amp * 100))}%` }}
@@ -124,9 +149,9 @@ function AudioPinCard({
 
         <div className="flex items-center justify-between gap-2.5">
           <span className="pin-title-pill">{item.title}</span>
-          <button className="audio-play-circle" type="button" aria-label="Play sound">
+          <span className="audio-play-circle pointer-events-none" aria-hidden="true">
             <PlayFilled size={18} className="ml-0.5" />
-          </button>
+          </span>
         </div>
       </div>
 
@@ -195,8 +220,11 @@ function VideoPinCard({
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
       onMouseEnter={() => {
         onFocus(item);
-        if (videoRef.current && videoRef.current.paused && !isRecording) {
-          videoRef.current.play().then(() => setPlaying(true)).catch(() => {});
+        if (videoRef.current?.paused && !isRecording) {
+          videoRef.current
+            .play()
+            .then(() => setPlaying(true))
+            .catch(() => {});
         }
       }}
       onMouseLeave={() => {
@@ -205,8 +233,8 @@ function VideoPinCard({
           setPlaying(false);
         }
       }}
-      onClick={() => onFocus(item)}
     >
+      <SelectPin item={item} onFocus={onFocus} />
       <div className="relative overflow-hidden rounded-inner bg-[#eaeae8] select-none">
         <video
           ref={videoRef}
@@ -234,8 +262,9 @@ function VideoPinCard({
         </div>
       </div>
 
-      <div className="flex items-center gap-2 px-1 pt-2 pb-0.5" onClick={(e) => e.stopPropagation()}>
+      <div className="relative flex items-center gap-2 px-1 pt-2 pb-0.5">
         <button
+          type="button"
           className="circle-btn circle-btn-dark circle-btn-sm"
           onClick={togglePlay}
           title="Play / Pause"
@@ -246,6 +275,7 @@ function VideoPinCard({
         <input
           className="h-1 flex-1 cursor-pointer accent-ink"
           type="range"
+          aria-label="Video position"
           min={0}
           max={Math.max(0.1, duration)}
           step={0.05}
@@ -254,6 +284,7 @@ function VideoPinCard({
           onMouseUp={handlePinMoment}
         />
         <button
+          type="button"
           className="btn btn-sm px-[9px] py-1 text-[11px]"
           onClick={handlePinMoment}
           title="Pin this video moment"
@@ -267,9 +298,14 @@ function VideoPinCard({
         <div className="flex items-center justify-between gap-2.5">
           <span className="pin-title-pill">{item.title}</span>
           {item.palette && item.palette.length > 0 && (
-            <span className="inline-flex items-center gap-1">
+            <span className="relative inline-flex items-center gap-1">
               {item.palette.slice(0, 4).map((hex) => (
-                <span key={hex} className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]" style={{ background: hex }} title={hex} />
+                <span
+                  key={hex}
+                  className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]"
+                  style={{ background: hex }}
+                  title={hex}
+                />
               ))}
             </span>
           )}
@@ -277,9 +313,7 @@ function VideoPinCard({
         {notes.slice(0, 2).map((n) => (
           <div key={n.id} className={`pin-note-preview ${n.stance}`}>
             {typeof n.mediaTime === 'number' && (
-              <span
-                className="mr-1.5 font-mono text-[10px] text-muted"
-              >
+              <span className="mr-1.5 font-mono text-[10px] text-muted">
                 @{n.mediaTime.toFixed(1)}s
               </span>
             )}
@@ -304,9 +338,10 @@ function ImagePinCard({
   onRegionBox,
   onDelete,
   onMove
-}: CardProps & Pick<PinUpWallProps, 'onRegionBox'> & { showSavedBoxes: boolean; liveBox: Box | null }) {
+}: CardProps &
+  Pick<PinUpWallProps, 'onRegionBox'> & { showSavedBoxes: boolean; liveBox: Box | null }) {
   const [dragBox, setDragBox] = useState<Box | null>(null);
-  const startRef = useRef<Pick<Box, "x" | "y"> | null>(null);
+  const startRef = useRef<Pick<Box, 'x' | 'y'> | null>(null);
 
   const getNorm = (e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -317,7 +352,7 @@ function ImagePinCard({
   };
 
   const handleMouseDown = (e: React.MouseEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return;
     onFocus(item);
     const pt = getNorm(e);
     startRef.current = pt;
@@ -353,10 +388,11 @@ function ImagePinCard({
       className={`pin-card ${isFocused ? (isRecording ? 'is-recording-target' : 'is-focused') : ''} ${showSavedBoxes ? 'show-boxes' : ''}`}
       style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
       onMouseEnter={() => onFocus(item)}
-      onClick={() => onFocus(item)}
     >
-      <div
-        className="relative overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
+      <SelectPin item={item} onFocus={onFocus} />
+      <figure
+        className="relative m-0 overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
+        aria-label={`Select a detail on ${item.title}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={finishDrag}
@@ -417,15 +453,20 @@ function ImagePinCard({
           </span>
           <PinActions itemId={item.id} onDelete={onDelete} onMove={onMove} />
         </div>
-      </div>
+      </figure>
 
       <div className="flex flex-col gap-2 px-1.5 pt-3 pb-1">
         <div className="flex items-center justify-between gap-2.5">
           <span className="pin-title-pill">{item.title}</span>
           {item.palette && item.palette.length > 0 && (
-            <span className="inline-flex items-center gap-1">
+            <span className="relative inline-flex items-center gap-1">
               {item.palette.slice(0, 4).map((hex) => (
-                <span key={hex} className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]" style={{ background: hex }} title={hex} />
+                <span
+                  key={hex}
+                  className="size-3 rounded-[50%] border border-solid border-[rgba(44,44,44,0.14)]"
+                  style={{ background: hex }}
+                  title={hex}
+                />
               ))}
             </span>
           )}
@@ -523,7 +564,11 @@ export default function PinUpWall({
         {count > 0 && (
           <div className="flex items-center gap-2.5 text-control text-muted">
             <span>
-              Drop files or press <span className="rounded-md bg-[rgba(44,44,44,0.055)] px-1.5 py-0.5 font-mono text-detail text-body">⌘V</span> to pin
+              Drop files or press{' '}
+              <span className="rounded-md bg-[rgba(44,44,44,0.055)] px-1.5 py-0.5 font-mono text-detail text-body">
+                ⌘V
+              </span>{' '}
+              to pin
             </span>
           </div>
         )}
@@ -533,13 +578,24 @@ export default function PinUpWall({
         <div className="mb-3 flex flex-wrap gap-1.5">
           {canUndo && (
             <>
-              <button type="button" className="btn btn-sm" onClick={onUndo}>Undo remove pin</button>
-              <button type="button" className="circle-btn circle-btn-sm" aria-label="Dismiss undo" onClick={onDismissUndo}>
+              <button type="button" className="btn btn-sm" onClick={onUndo}>
+                Undo remove pin
+              </button>
+              <button
+                type="button"
+                className="circle-btn circle-btn-sm"
+                aria-label="Dismiss undo"
+                onClick={onDismissUndo}
+              >
                 <X size={12} />
               </button>
             </>
           )}
-          {saveFailed && <button type="button" className="btn btn-sm" onClick={onRetrySave}>Retry save</button>}
+          {saveFailed && (
+            <button type="button" className="btn btn-sm" onClick={onRetrySave}>
+              Retry save
+            </button>
+          )}
         </div>
       )}
 
@@ -563,13 +619,14 @@ export default function PinUpWall({
           </p>
           <div className="flex flex-wrap justify-center gap-2.5">
             <button
+              type="button"
               className="btn btn-primary"
               onClick={() => emptyFileInputRef.current?.click()}
             >
               <UploadSimple size={18} />
               <span>Upload Files</span>
             </button>
-            <button className="btn" onClick={onLoadDemo} disabled={loadingDemo}>
+            <button type="button" className="btn" onClick={onLoadDemo} disabled={loadingDemo}>
               <Sparkle size={18} />
               <span>{loadingDemo ? 'Generating…' : 'Load Sample Board'}</span>
             </button>

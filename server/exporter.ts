@@ -1,10 +1,9 @@
-import type { Board, Segment } from '../src/model.ts';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import os from 'node:os';
-import { cropImageRegion, extractVideoFrame } from './media.ts';
-
+import path from 'node:path';
 import { exportFolderName, slugify } from '../src/lib/exportPath.ts';
+import type { Board, Segment } from '../src/model.ts';
+import { cropImageRegion, extractVideoFrame } from './media.ts';
 
 function fmtTime(ms = 0) {
   const sec = Math.max(0, Math.floor(ms / 1000));
@@ -13,7 +12,15 @@ function fmtTime(ms = 0) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-export async function exportBoardToLocalFolder({ board, workspaceMediaDir, contactSheetBase64 }: { board: Board; workspaceMediaDir: string; contactSheetBase64?: string | null }) {
+export async function exportBoardToLocalFolder({
+  board,
+  workspaceMediaDir,
+  contactSheetBase64
+}: {
+  board: Board;
+  workspaceMediaDir: string;
+  contactSheetBase64?: string | null;
+}) {
   const root = path.join(os.homedir(), 'moodboards');
   await fs.mkdir(root, { recursive: true });
   const name = exportFolderName(board);
@@ -52,7 +59,12 @@ async function exists(file: string) {
   }
 }
 
-async function writeDirectionPack(board: Board, workspaceMediaDir: string, contactSheetBase64: string | null | undefined, exportRoot: string) {
+async function writeDirectionPack(
+  board: Board,
+  workspaceMediaDir: string,
+  contactSheetBase64: string | null | undefined,
+  exportRoot: string
+) {
   const slug = slugify(board.title);
   const refsDir = path.join(exportRoot, 'refs');
   await fs.mkdir(refsDir, { recursive: true });
@@ -107,17 +119,21 @@ async function writeDirectionPack(board: Board, workspaceMediaDir: string, conta
       const frameName = `keyframe-${String(calloutIndex).padStart(2, '0')}-${slugify(item.title)}-${seg.mediaTime.toFixed(1)}s.png`;
       const framePath = path.join(refsDir, frameName);
       const file = seg.keyframeFile && path.basename(seg.keyframeFile);
-      const copied = file && frameOwners.get(file) && await fs.copyFile(
-        path.join(workspaceMediaDir, file), framePath
-      ).then(() => true, () => false);
-      const ok = copied || await extractVideoFrame(srcPath, seg.mediaTime, framePath);
+      const copied =
+        file &&
+        frameOwners.get(file) &&
+        (await fs.copyFile(path.join(workspaceMediaDir, file), framePath).then(
+          () => true,
+          () => false
+        ));
+      const ok = copied || (await extractVideoFrame(srcPath, seg.mediaTime, framePath));
       if (ok) segmentArtifacts.set(seg, `refs/${frameName}`);
     }
   }
 
   // Write annotated contact-sheet.png if provided by browser canvas
   let hasContactSheet = false;
-  if (contactSheetBase64 && contactSheetBase64.startsWith('data:image/png;base64,')) {
+  if (contactSheetBase64?.startsWith('data:image/png;base64,')) {
     const buf = Buffer.from(contactSheetBase64.replace(/^data:image\/png;base64,/, ''), 'base64');
     await fs.writeFile(path.join(exportRoot, 'contact-sheet.png'), buf);
     hasContactSheet = true;
@@ -145,7 +161,9 @@ async function writeDirectionPack(board: Board, workspaceMediaDir: string, conta
   // Collect real swatches extracted from references (prioritizing board.swatches and per-item palettes)
   const itemSwatches = (board.items || []).flatMap((it) => it.palette || []);
   const extractedSwatches = Array.from(
-    new Set([...(board.swatches || []), ...itemSwatches, ...(board.vibe?.swatches || [])].filter(Boolean))
+    new Set(
+      [...(board.swatches || []), ...itemSwatches, ...(board.vibe?.swatches || [])].filter(Boolean)
+    )
   ).slice(0, 12);
 
   // Collect pinned audio references directly from board items
@@ -227,7 +245,8 @@ async function writeDirectionPack(board: Board, workspaceMediaDir: string, conta
     }
     if (audioReferences.length) {
       const sParts = audioReferences.map(
-        (a) => `**${a.title}** (\`${a.file}\`${a.durationSec ? `, ${a.durationSec.toFixed(1)}s` : ''})`
+        (a) =>
+          `**${a.title}** (\`${a.file}\`${a.durationSec ? `, ${a.durationSec.toFixed(1)}s` : ''})`
       );
       lines.push(`- **Audio References:** ${sParts.join(' · ')}`);
     }
@@ -239,7 +258,9 @@ async function writeDirectionPack(board: Board, workspaceMediaDir: string, conta
   if (keepRules.length) {
     for (const r of keepRules) lines.push(`- ${r.text}`);
   } else {
-    lines.push('- *(No explicit keep notes tagged yet — infer from per-reference critique below.)*');
+    lines.push(
+      '- *(No explicit keep notes tagged yet — infer from per-reference critique below.)*'
+    );
   }
   lines.push('');
   lines.push('### Ignore / Avoid (Anti-Patterns)');
@@ -256,7 +277,14 @@ async function writeDirectionPack(board: Board, workspaceMediaDir: string, conta
     const refPath = copiedRefMap.get(item.id) || item.filename;
     lines.push(`### ${item.title} (${item.kind})`);
     lines.push(
-      `- **File:** \`./${refPath}\`${item.palette?.length ? ` · **Swatches:** ${item.palette.slice(0, 5).map((c) => `\`${c}\``).join(' ')}` : ''}`
+      `- **File:** \`./${refPath}\`${
+        item.palette?.length
+          ? ` · **Swatches:** ${item.palette
+              .slice(0, 5)
+              .map((c) => `\`${c}\``)
+              .join(' ')}`
+          : ''
+      }`
     );
     if (itemSegs.length) {
       for (const s of itemSegs) {
@@ -268,7 +296,9 @@ async function writeDirectionPack(board: Board, workspaceMediaDir: string, conta
           loc.push(`video @ ${s.mediaTime.toFixed(1)}s${art ? ` (\`./${art}\`)` : ''}`);
         if (s.anchorType === 'sound_play') loc.push('played sound');
         const locSuffix = loc.length ? ` _[${loc.join(', ')}]_` : '';
-        lines.push(`- **[${tag} · ${(s.dimensions || ['mood']).join(', ')}]** "${s.text}"${locSuffix}`);
+        lines.push(
+          `- **[${tag} · ${(s.dimensions || ['mood']).join(', ')}]** "${s.text}"${locSuffix}`
+        );
       }
     } else {
       lines.push('- *(Pinned on board without spoken callouts.)*');

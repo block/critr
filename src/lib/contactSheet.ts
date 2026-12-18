@@ -27,12 +27,19 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number,
   }
   if (current) lines.push(current);
   if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
-    lines[maxLines - 1] = lines[maxLines - 1].slice(0, -1) + '…';
+    lines[maxLines - 1] = `${lines[maxLines - 1].slice(0, -1)}…`;
   }
   return lines;
 }
 
-function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+function roundRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.lineTo(x + w - r, y);
@@ -136,7 +143,9 @@ export async function renderContactSheet(board: Board) {
   // Swatch strip (circular swatches extracted from board references!)
   const itemSwatches = (board.items || []).flatMap((it) => it.palette || []);
   const swatches = Array.from(
-    new Set([...(board.swatches || []), ...itemSwatches, ...(board.vibe?.swatches || [])].filter(Boolean))
+    new Set(
+      [...(board.swatches || []), ...itemSwatches, ...(board.vibe?.swatches || [])].filter(Boolean)
+    )
   ).slice(0, 8);
   swatches.forEach((hex, idx) => {
     const cx = pad + 12 + idx * 72;
@@ -230,7 +239,8 @@ export async function renderContactSheet(board: Board) {
     ctx.restore();
 
     // Circular / pill index badge
-    const badgeColor = c.stance === 'avoid' ? '#B84242' : c.stance === 'keep' ? '#171717' : '#777777';
+    const badgeColor =
+      c.stance === 'avoid' ? '#B84242' : c.stance === 'keep' ? '#171717' : '#777777';
     roundRectPath(ctx, mx + 10, my + 10, 38, 24, 12);
     ctx.fillStyle = badgeColor;
     ctx.fill();
@@ -242,11 +252,7 @@ export async function renderContactSheet(board: Board) {
     // Caption area
     const tag = c.stance === 'avoid' ? 'AVOID' : c.stance === 'keep' ? 'KEEP' : 'REF';
     const metaSuffix =
-      typeof c.mediaTime === 'number'
-        ? ` · @${c.mediaTime.toFixed(1)}s`
-        : c.box
-        ? ' · CROP'
-        : '';
+      typeof c.mediaTime === 'number' ? ` · @${c.mediaTime.toFixed(1)}s` : c.box ? ' · CROP' : '';
     ctx.fillStyle = c.stance === 'avoid' ? '#B84242' : '#777777';
     ctx.font = '600 10.5px ui-monospace, Menlo, monospace';
     ctx.fillText(`${tag}${metaSuffix} · ${c.item.title}`, x + 16, my + mediaH + 24);

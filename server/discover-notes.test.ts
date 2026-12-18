@@ -1,6 +1,12 @@
 import type { Segment } from '../src/model.ts';
+
 type Note = Pick<Segment, 'stance' | 'text'>;
-interface TestBoard { title: string; rules: Note[]; critiques: { segments: Note[] }[] }
+interface TestBoard {
+  title: string;
+  rules: Note[];
+  critiques: { segments: Note[] }[];
+}
+
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { discoverReferences } from './discover.ts';
@@ -30,21 +36,24 @@ test('Find More takes search concepts from current notes', async (t) => {
 test('editing or deleting an Avoid note removes its ranking penalty', async (t) => {
   t.mock.method(globalThis, 'fetch', async (url: string) => {
     if (new URL(url).hostname !== 'api.openverse.org') return new Response(null, { status: 404 });
-    return Response.json({ results: [{ title: 'Brutalist typography', url: 'https://example.org/type.png' }] });
+    return Response.json({
+      results: [{ title: 'Brutalist typography', url: 'https://example.org/type.png' }]
+    });
   });
   const note: Note = { stance: 'avoid', text: 'brutalist typography' };
   const board: TestBoard = { title: 'Board', rules: [], critiques: [{ segments: [] }] };
   const segments = board.critiques[0].segments;
   const score = async () => {
     const result = await discoverReferences(board, {
-      sourcePreset: 'openverse', customAngles: [{ query: 'visual texture' }]
+      sourcePreset: 'openverse',
+      customAngles: [{ query: 'visual texture' }]
     });
     return result.candidates[0].score;
   };
   const baseline = await score();
   board.rules.push({ ...note });
   segments.push(note);
-  assert.ok(await score() < baseline);
+  assert.ok((await score()) < baseline);
   note.text = 'floral patterns';
   assert.equal(await score(), baseline);
   note.text = 'brutalist typography';

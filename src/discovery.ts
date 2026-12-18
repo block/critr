@@ -1,4 +1,9 @@
-export interface Angle { id: string; label: string; query: string; rationale: string }
+export interface Angle {
+  id: string;
+  label: string;
+  query: string;
+  rationale: string;
+}
 export interface DiscoveryOptions {
   extraPrompt?: string;
   customAngles?: (Partial<Angle> & Pick<Angle, 'query'>)[] | null;
@@ -24,7 +29,10 @@ export interface SearchHit {
   aiGenerated: boolean;
   provider: 'arena' | 'cosmos' | 'openverse' | 'wikimedia';
 }
-export interface AngleHit extends SearchHit { angleId: string; angleLabel: string }
+export interface AngleHit extends SearchHit {
+  angleId: string;
+  angleLabel: string;
+}
 export interface Candidate extends AngleHit {
   id: string;
   score: number;

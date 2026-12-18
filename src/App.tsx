@@ -1,16 +1,30 @@
-import { errorMessage, type AttentionEvent, type Board, type BoardEdit, type BoardSummary, type Box, type Critique, type Item, type NoteChanges, type Recording, type RecordingDraft, type RemovedPin, type TimelineEvent } from './model.ts';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { UploadSimple } from './components/icons.tsx';
-import * as api from './lib/api.ts';
-import { extractPaletteFromUrl } from './lib/palette.ts';
-import { applyBoardEdit } from './lib/boardEdits.ts';
-import TopBar from './components/TopBar.tsx';
-import PinUpWall from './components/PinUpWall.tsx';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import CritiqueBar from './components/CritiqueBar.tsx';
 import CritiquePanel from './components/CritiquePanel.tsx';
 import DiscoverDrawer from './components/DiscoverDrawer.tsx';
 import ExportModal from './components/ExportModal.tsx';
+import { UploadSimple } from './components/icons.tsx';
 import MovePinDialog from './components/MovePinDialog.tsx';
+import PinUpWall from './components/PinUpWall.tsx';
+import TopBar from './components/TopBar.tsx';
+import * as api from './lib/api.ts';
+import { applyBoardEdit } from './lib/boardEdits.ts';
+import { extractPaletteFromUrl } from './lib/palette.ts';
+import {
+  type AttentionEvent,
+  type Board,
+  type BoardEdit,
+  type BoardSummary,
+  type Box,
+  type Critique,
+  errorMessage,
+  type Item,
+  type NoteChanges,
+  type Recording,
+  type RecordingDraft,
+  type RemovedPin,
+  type TimelineEvent
+} from './model.ts';
 
 export default function App() {
   const [boards, setBoards] = useState<BoardSummary[]>([]);
@@ -70,58 +84,78 @@ export default function App() {
   }, [showToast]);
 
   const updateActiveBoard = useCallback((id: string, update: (board: Board) => Board) => {
-    setBoard((current) => current?.id === id ? update(current) : current);
+    setBoard((current) => (current?.id === id ? update(current) : current));
   }, []);
 
-  const flushBoardEdits = useCallback((id: string) => {
-    const save = saveQueue.current.then(async () => {
-      const edits = pendingEdits.current.get(id);
-      if (!edits?.length) return;
-      pendingEdits.current.delete(id);
-      try {
-        await api.saveBoardEdits(id, edits);
-        setFailedSaves((current) => ({ ...current, [id]: false }));
-      } catch (error) {
-        pendingEdits.current.set(id, [...edits, ...(pendingEdits.current.get(id) || [])]);
-        setFailedSaves((current) => ({ ...current, [id]: true }));
-        throw error;
+  const flushBoardEdits = useCallback(
+    (id: string) => {
+      const save = saveQueue.current.then(async () => {
+        const edits = pendingEdits.current.get(id);
+        if (!edits?.length) return;
+        pendingEdits.current.delete(id);
+        try {
+          await api.saveBoardEdits(id, edits);
+          setFailedSaves((current) => ({ ...current, [id]: false }));
+        } catch (error) {
+          pendingEdits.current.set(id, [...edits, ...(pendingEdits.current.get(id) || [])]);
+          setFailedSaves((current) => ({ ...current, [id]: true }));
+          throw error;
+        }
+      });
+      saveQueue.current = save.catch((error) =>
+        showToast(`Could not save board changes: ${errorMessage(error)}`)
+      );
+      return save;
+    },
+    [showToast]
+  );
+
+  const persistBoardEdit = useCallback(
+    (id: string, edit: BoardEdit) => {
+      updateActiveBoard(id, (current) => applyBoardEdit(current, edit) ?? current);
+      const pending = pendingEdits.current.get(id) || [];
+      const last = pending.at(-1);
+      if (edit.type === 'rename' && last?.type === 'rename') {
+        last.title = edit.title;
+      } else if (
+        edit.type === 'edit-note' &&
+        last?.type === 'edit-note' &&
+        last.critiqueId === edit.critiqueId &&
+        last.segmentId === edit.segmentId
+      ) {
+        last.changes = { ...last.changes, ...edit.changes };
+      } else {
+        // Keep the object used by the React updater independent from the queue.
+        pending.push({ ...edit });
       }
-    });
-    saveQueue.current = save.catch((error) => showToast(`Could not save board changes: ${errorMessage(error)}`));
-    return save;
-  }, [showToast]);
+      pendingEdits.current.set(id, pending);
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        for (const boardId of pendingEdits.current.keys()) flushBoardEdits(boardId);
+      }, 350);
+    },
+    [flushBoardEdits, updateActiveBoard]
+  );
 
-  const persistBoardEdit = useCallback((id: string, edit: BoardEdit) => {
-    updateActiveBoard(id, (current) => applyBoardEdit(current, edit) ?? current);
-    const pending = pendingEdits.current.get(id) || [];
-    const last = pending.at(-1);
-    if (edit.type === 'rename' && last?.type === 'rename') {
-      last.title = edit.title;
-    } else if (edit.type === 'edit-note' && last?.type === 'edit-note' &&
-      last.critiqueId === edit.critiqueId && last.segmentId === edit.segmentId) {
-      last.changes = { ...last.changes, ...edit.changes };
-    } else {
-      // Keep the object used by the React updater independent from the queue.
-      pending.push({ ...edit });
-    }
-    pendingEdits.current.set(id, pending);
-    clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      for (const boardId of pendingEdits.current.keys()) flushBoardEdits(boardId);
-    }, 350);
-  }, [flushBoardEdits, updateActiveBoard]);
-
-  const addItems = useCallback((id: string, added: Item[]) => {
-    updateActiveBoard(id, (current) => {
-      const ids = new Set(current.items.map((item) => item.id));
-      return { ...current, items: [...current.items, ...added.filter((item) => !ids.has(item.id))] };
-    });
-  }, [updateActiveBoard]);
+  const addItems = useCallback(
+    (id: string, added: Item[]) => {
+      updateActiveBoard(id, (current) => {
+        const ids = new Set(current.items.map((item) => item.id));
+        return {
+          ...current,
+          items: [...current.items, ...added.filter((item) => !ids.has(item.id))]
+        };
+      });
+    },
+    [updateActiveBoard]
+  );
 
   const addCritique = (id: string, critique: Critique) => {
-    updateActiveBoard(id, (current) => current.critiques.some((entry) => entry.id === critique.id)
-      ? current
-      : { ...current, critiques: [...current.critiques, critique] });
+    updateActiveBoard(id, (current) =>
+      current.critiques.some((entry) => entry.id === critique.id)
+        ? current
+        : { ...current, critiques: [...current.critiques, critique] }
+    );
   };
 
   // Auto-extract color palettes for visual items that don't have swatches yet
@@ -149,7 +183,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [board?.id, board?.items?.length, persistBoardEdit]);
+  }, [board?.id, board?.items, persistBoardEdit]);
 
   const recordTimelineEvent = useCallback((ev: AttentionEvent) => {
     if (!recStartRef.current) return;
@@ -160,30 +194,34 @@ export default function App() {
   }, []);
 
   // File upload handler (used by drag/drop, + tray, and Cmd+V paste)
-  const handleUploadFiles = useCallback(
-    (files: File[]) => board && files.length && api.trackBoardUpdate(board.id, uploadFiles(board.id, files)),
-    [board, showToast, addItems]
+  const uploadFiles = useCallback(
+    async (boardId: string, files: File[]) => {
+      let added = 0;
+      const failures = [];
+      for (const file of files) {
+        try {
+          const res = await api.uploadAssetFile(boardId, file);
+          addItems(boardId, [res.item]);
+          added += 1;
+        } catch (err) {
+          failures.push(`${file.name}: ${errorMessage(err)}`);
+        }
+      }
+      if (failures.length) {
+        const more = failures.length > 1 ? ` (+${failures.length - 1} more)` : '';
+        showToast(`Added ${added} of ${files.length} files. Could not add ${failures[0]}${more}`);
+      } else {
+        showToast(`Added ${added} ${added === 1 ? 'item' : 'items'} to Pin-Up Wall`);
+      }
+    },
+    [addItems, showToast]
   );
 
-  async function uploadFiles(boardId: string, files: File[]) {
-    let added = 0;
-    const failures = [];
-    for (const file of files) {
-      try {
-        const res = await api.uploadAssetFile(boardId, file);
-        addItems(boardId, [res.item]);
-        added += 1;
-      } catch (err) {
-        failures.push(`${file.name}: ${errorMessage(err)}`);
-      }
-    }
-    if (failures.length) {
-      const more = failures.length > 1 ? ` (+${failures.length - 1} more)` : '';
-      showToast(`Added ${added} of ${files.length} files. Could not add ${failures[0]}${more}`);
-    } else {
-      showToast(`Added ${added} ${added === 1 ? 'item' : 'items'} to Pin-Up Wall`);
-    }
-  }
+  const handleUploadFiles = useCallback(
+    (files: File[]) =>
+      board && files.length && api.trackBoardUpdate(board.id, uploadFiles(board.id, files)),
+    [board, uploadFiles]
+  );
 
   // Global Cmd+V paste support
   useEffect(() => {
@@ -200,7 +238,8 @@ export default function App() {
       const text = e.clipboardData?.getData('text')?.trim();
       if (text && /^https?:\/\/.+\.(png|jpe?g|webp|gif|mp4|webm|mp3|wav)(\?.*)?$/i.test(text)) {
         e.preventDefault();
-        api.trackBoardUpdate(board.id, api.importAssetUrl(board.id, text))
+        api
+          .trackBoardUpdate(board.id, api.importAssetUrl(board.id, text))
           .then((res) => {
             addItems(board.id, [res.item]);
             showToast('Clipped asset from clipboard URL');
@@ -228,8 +267,7 @@ export default function App() {
 
   const handleCreateBoard = async (customName: string) => {
     const name =
-      (typeof customName === 'string' && customName.trim()) ||
-      `Board ${boards.length + 1}`;
+      (typeof customName === 'string' && customName.trim()) || `Board ${boards.length + 1}`;
     const { board: fresh } = await api.createBoard(name);
     setBoards((prev) => [{ id: fresh.id, title: fresh.title }, ...prev]);
     setBoard(fresh);
@@ -276,11 +314,11 @@ export default function App() {
   };
 
   const clearPinFocus = (itemId: string) => {
-    setFocusedItemId((current) => current === itemId ? null : current);
-    setHoveredNoteItemId((current) => current === itemId ? null : current);
-    setLiveBoxes((current) => Object.fromEntries(
-      Object.entries(current).filter(([id]) => id !== itemId)
-    ));
+    setFocusedItemId((current) => (current === itemId ? null : current));
+    setHoveredNoteItemId((current) => (current === itemId ? null : current));
+    setLiveBoxes((current) =>
+      Object.fromEntries(Object.entries(current).filter(([id]) => id !== itemId))
+    );
   };
 
   const handleDeleteItem = (itemId: string) => {
@@ -303,9 +341,13 @@ export default function App() {
     const removal = removedPins[id];
     if (!removal) return;
     persistBoardEdit(id, { type: 'restore-item', ...removal });
-    flushBoardEdits(id).then(() => {
-      setRemovedPins((current) => current[id] === removal ? { ...current, [id]: null } : current);
-    }).catch(() => {});
+    flushBoardEdits(id)
+      .then(() => {
+        setRemovedPins((current) =>
+          current[id] === removal ? { ...current, [id]: null } : current
+        );
+      })
+      .catch(() => {});
   };
 
   const handleMovePin = async (destinationId: string, operationId: string) => {
@@ -313,7 +355,10 @@ export default function App() {
     const { boardId, itemId } = movingPin;
     await flushBoardEdits(boardId);
     await flushBoardEdits(destinationId);
-    const { moved } = await api.trackBoardUpdate(boardId, api.moveItem(boardId, itemId, destinationId, operationId));
+    const { moved } = await api.trackBoardUpdate(
+      boardId,
+      api.moveItem(boardId, itemId, destinationId, operationId)
+    );
     updateActiveBoard(boardId, (current) => ({
       ...current,
       items: current.items.filter((item) => item.id !== itemId),
@@ -330,7 +375,9 @@ export default function App() {
   const handleRenameBoard = (title: string) => {
     if (!board) return;
     persistBoardEdit(board.id, { type: 'rename', title });
-    setBoards((current) => current.map((entry) => entry.id === board.id ? { ...entry, title } : entry));
+    setBoards((current) =>
+      current.map((entry) => (entry.id === board.id ? { ...entry, title } : entry))
+    );
   };
 
   const openDiscover = async () => {
@@ -358,7 +405,11 @@ export default function App() {
     if (isRecording) {
       recordTimelineEvent({ type: 'region', itemId: item.id, box });
     }
-    const regionSwatches = await extractPaletteFromUrl(api.mediaUrl(board.id, item.filename), 4, box);
+    const regionSwatches = await extractPaletteFromUrl(
+      api.mediaUrl(board.id, item.filename),
+      4,
+      box
+    );
     if (regionSwatches.length) {
       persistBoardEdit(board.id, { type: 'add-swatches', swatches: regionSwatches });
     }
@@ -386,7 +437,8 @@ export default function App() {
 
   // Start / Stop Voice Critique Recording
   const startRecording = async () => {
-    if (!board || failedRecording || isRecording || isTranscribing || startingRecording.current) return;
+    if (!board || failedRecording || isRecording || isTranscribing || startingRecording.current)
+      return;
     startingRecording.current = true;
     let stream: MediaStream | undefined;
     let audioCtx: AudioContext | undefined;
@@ -396,9 +448,11 @@ export default function App() {
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
         : MediaRecorder.isTypeSupported('audio/mp4')
-        ? 'audio/mp4'
-        : '';
-      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+          ? 'audio/mp4'
+          : '';
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       recorderRef.current = recorder;
       chunksRef.current = [];
       timelineRef.current = [];
@@ -421,7 +475,7 @@ export default function App() {
       recorder.onstop = async () => {
         recorderRef.current = null;
         audioCtx?.close().catch(() => {});
-        stream?.getTracks().forEach((t) => t.stop());
+        for (const track of stream?.getTracks() ?? []) track.stop();
 
         const durationMs = Date.now() - recStartRef.current;
         recStartRef.current = 0;
@@ -448,7 +502,7 @@ export default function App() {
       recorderRef.current = null;
       recStartRef.current = 0;
       audioCtx?.close().catch(() => {});
-      stream?.getTracks().forEach((track) => track.stop());
+      for (const track of stream?.getTracks() ?? []) track.stop();
       showToast(`Mic permission needed (${errorMessage(err)}) — or use the note icon below.`);
     } finally {
       startingRecording.current = false;
@@ -464,7 +518,10 @@ export default function App() {
     try {
       const reader = new FileReader();
       const dataUrl = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Invalid audio data"));
+        reader.onload = () =>
+          typeof reader.result === 'string'
+            ? resolve(reader.result)
+            : reject(new Error('Invalid audio data'));
         reader.onerror = reject;
         reader.readAsDataURL(draft.blob);
       });
@@ -524,7 +581,10 @@ export default function App() {
             }
           ]
         : [];
-      const res = await api.trackBoardUpdate(board.id, api.submitCritique(board.id, { text, timeline }));
+      const res = await api.trackBoardUpdate(
+        board.id,
+        api.submitCritique(board.id, { text, timeline })
+      );
       addCritique(board.id, res.critique);
       setLiveBoxes({});
       setDiscoverOpen(false);
@@ -541,7 +601,12 @@ export default function App() {
 
   const handleUpdateSegment = (critId: string, segId: string, patch: NoteChanges) => {
     if (!board) return;
-    persistBoardEdit(board.id, { type: 'edit-note', critiqueId: critId, segmentId: segId, changes: patch });
+    persistBoardEdit(board.id, {
+      type: 'edit-note',
+      critiqueId: critId,
+      segmentId: segId,
+      changes: patch
+    });
   };
 
   const handleDeleteSegment = (critId: string, segId: string) => {
@@ -553,7 +618,7 @@ export default function App() {
   const focusedItem = board?.items?.find((i) => i.id === focusedItemId) || null;
 
   return (
-    <div
+    <main
       className="app-canvas"
       onDragOver={(e) => {
         e.preventDefault();
@@ -601,7 +666,7 @@ export default function App() {
           <div className="relative flex min-w-0 flex-1">
             <PinUpWall
               board={board}
-              focusedItemId={isRecording ? focusedItemId : hoveredNoteItemId ?? focusedItemId}
+              focusedItemId={isRecording ? focusedItemId : (hoveredNoteItemId ?? focusedItemId)}
               liveBoxes={liveBoxes}
               isRecording={isRecording}
               drawerOpen={drawerOpen || discoverOpen}
@@ -613,8 +678,11 @@ export default function App() {
               onVideoMoment={handleVideoMoment}
               onSoundTrigger={handleSoundTrigger}
               onDeleteItem={handleDeleteItem}
-              onMoveItem={boards.length > 1 && !isRecording && !isTranscribing
-                ? (itemId) => setMovingPin({ boardId: board.id, itemId }) : null}
+              onMoveItem={
+                boards.length > 1 && !isRecording && !isTranscribing
+                  ? (itemId) => setMovingPin({ boardId: board.id, itemId })
+                  : null
+              }
               canUndo={Boolean(removedPins[board.id])}
               onUndo={handleUndoRemove}
               onDismissUndo={() => setRemovedPins((current) => ({ ...current, [board.id]: null }))}
@@ -625,6 +693,7 @@ export default function App() {
 
             {drawerOpen && (
               <CritiquePanel
+                key={`notes-${board.id}`}
                 board={board}
                 onClose={() => setDrawerOpen(false)}
                 onHoverItemId={setHoveredNoteItemId}
@@ -691,19 +760,15 @@ export default function App() {
         <div className="drop-overlay">
           <div className="drop-overlay-box">
             <UploadSimple size={38} color="#FAA164" />
-            <h2
-              className="mx-0 mt-3 mb-1 font-heading text-[19px] font-medium"
-            >
+            <h2 className="mx-0 mt-3 mb-1 font-heading text-[19px] font-medium">
               Drop onto your Pin-Up Wall
             </h2>
-            <p className="m-0 text-ui text-muted">
-              Images, short videos, GIFs, or audio clips
-            </p>
+            <p className="m-0 text-ui text-muted">Images, short videos, GIFs, or audio clips</p>
           </div>
         </div>
       )}
 
       <div role="status">{toast && <div className="toast">{toast}</div>}</div>
-    </div>
+    </main>
   );
 }

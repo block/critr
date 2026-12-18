@@ -76,7 +76,12 @@ textarea {
   position: relative;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 68% 46% at 6% 4%, rgba(250, 161, 100, 0.17) 0%, rgba(246, 189, 145, 0.07) 42%, transparent 74%),
+    radial-gradient(
+      ellipse 68% 46% at 6% 4%,
+      rgba(250, 161, 100, 0.17) 0%,
+      rgba(246, 189, 145, 0.07) 42%,
+      transparent 74%
+    ),
     radial-gradient(ellipse 52% 40% at 94% 92%, rgba(242, 212, 193, 0.22) 0%, transparent 70%),
     var(--studio-bg);
 }
@@ -178,7 +183,9 @@ textarea {
   font-weight: 400;
   text-align: left;
   cursor: pointer;
-  transition: background 180ms var(--ease-calm), color 180ms var(--ease-calm);
+  transition:
+    background 180ms var(--ease-calm),
+    color 180ms var(--ease-calm);
 }
 
 .boards-popover-item:hover {
@@ -205,7 +212,9 @@ textarea {
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 180ms var(--ease-calm), color 180ms var(--ease-calm);
+  transition:
+    background 180ms var(--ease-calm),
+    color 180ms var(--ease-calm);
 }
 
 .boards-new-btn:hover {
@@ -222,7 +231,7 @@ textarea {
 }
 
 .wall-title-sizer::after {
-  content: attr(data-value) ' ';
+  content: attr(data-value) " ";
   visibility: hidden;
   white-space: pre;
   grid-area: 1 / 1;
@@ -249,7 +258,9 @@ textarea {
   font-weight: 600;
   letter-spacing: -0.025em;
   color: var(--studio-ink-strong);
-  transition: background var(--dur-ui) var(--ease-calm), border-color var(--dur-ui) var(--ease-calm);
+  transition:
+    background var(--dur-ui) var(--ease-calm),
+    border-color var(--dur-ui) var(--ease-calm);
 }
 
 .wall-board-title:hover {
@@ -317,6 +328,11 @@ textarea {
   white-space: nowrap;
 }
 
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
 .btn:hover:not(:disabled) {
   background: var(--studio-surface-pure);
   border-color: var(--studio-border-strong);
@@ -325,11 +341,6 @@ textarea {
 
 .btn:active:not(:disabled) {
   transform: scale(0.97);
-}
-
-.btn:disabled {
-  opacity: 0.42;
-  cursor: not-allowed;
 }
 
 /* Obsidian primary button (echoes the black circular + and dark Brew pill) */
@@ -377,7 +388,9 @@ textarea {
   background: var(--studio-ink-strong);
   border-color: var(--studio-ink-strong);
   color: #fafafa;
-  box-shadow: 0 0 0 3px rgba(250, 161, 100, 0.32), 0 8px 24px rgba(23, 23, 23, 0.2);
+  box-shadow:
+    0 0 0 3px rgba(250, 161, 100, 0.32),
+    0 8px 24px rgba(23, 23, 23, 0.2);
 }
 
 .btn-ghost {
@@ -498,13 +511,17 @@ textarea {
 .pin-card.is-focused {
   background: var(--studio-surface-pure);
   border-color: rgba(250, 161, 100, 0.55);
-  box-shadow: 0 0 0 2px rgba(250, 161, 100, 0.22), var(--shadow-card-hover);
+  box-shadow:
+    0 0 0 2px rgba(250, 161, 100, 0.22),
+    var(--shadow-card-hover);
 }
 
 .pin-card.is-recording-target {
   background: var(--studio-surface-pure);
   border-color: var(--studio-accent);
-  box-shadow: 0 0 0 3px rgba(250, 161, 100, 0.36), 0 18px 42px rgba(250, 161, 100, 0.14);
+  box-shadow:
+    0 0 0 3px rgba(250, 161, 100, 0.36),
+    0 18px 42px rgba(250, 161, 100, 0.14);
 }
 
 /* Warm Peach Region Highlight Boxes (restrained & clean) */
@@ -512,7 +529,9 @@ textarea {
   position: absolute;
   border: 2px solid var(--studio-accent);
   background: rgba(250, 161, 100, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65), 0 4px 14px rgba(0, 0, 0, 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.65),
+    0 4px 14px rgba(0, 0, 0, 0.12);
   pointer-events: none;
   border-radius: 8px;
 }
@@ -561,7 +580,9 @@ textarea {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
   opacity: 0;
   transform: translateY(-2px);
-  transition: opacity var(--dur-ui) var(--ease-calm), transform var(--dur-ui) var(--ease-calm);
+  transition:
+    opacity var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm);
 }
 
 .pin-card:hover .pin-kind-pill,
@@ -572,14 +593,12 @@ textarea {
 }
 
 .pin-live-badge {
-  opacity: 1 !important;
-  transform: translateY(0) !important;
   background: var(--studio-ink-strong);
   color: #fafafa;
 }
 
 .pin-live-badge::before {
-  content: '';
+  content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -602,11 +621,10 @@ textarea {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  transition: opacity var(--dur-ui) var(--ease-calm), background var(--dur-ui) var(--ease-calm), color var(--dur-ui) var(--ease-calm);
-}
-
-.pin-card:hover .pin-delete-btn {
-  opacity: 1;
+  transition:
+    opacity var(--dur-ui) var(--ease-calm),
+    background var(--dur-ui) var(--ease-calm),
+    color var(--dur-ui) var(--ease-calm);
 }
 
 .pin-delete-btn:hover {
@@ -614,7 +632,9 @@ textarea {
   color: #ffffff;
 }
 
-/* Video Scrubber Bar */
+.pin-card:hover .pin-delete-btn {
+  opacity: 1;
+}
 
 .pin-title-pill {
   display: inline-flex;
@@ -678,7 +698,10 @@ textarea {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform var(--dur-ui) var(--ease-calm), box-shadow var(--dur-ui) var(--ease-calm), background var(--dur-ui) var(--ease-calm);
+  transition:
+    transform var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm),
+    background var(--dur-ui) var(--ease-calm);
 }
 
 .audio-pad:hover .audio-play-circle {
@@ -697,7 +720,9 @@ textarea {
   flex: 1;
   border-radius: 99px;
   background: rgba(44, 44, 44, 0.22);
-  transition: background var(--dur-ui) var(--ease-calm), transform var(--dur-ui) var(--ease-calm);
+  transition:
+    background var(--dur-ui) var(--ease-calm),
+    transform var(--dur-ui) var(--ease-calm);
 }
 
 .audio-pad:hover .waveform-bar {
@@ -819,7 +844,9 @@ textarea {
   flex-direction: column;
   gap: 7px;
   cursor: pointer;
-  transition: border-color var(--dur-ui) var(--ease-calm), box-shadow var(--dur-ui) var(--ease-calm);
+  transition:
+    border-color var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
 }
 
 .seg-card:hover {
@@ -945,14 +972,6 @@ textarea {
   animation: trayRise 320ms var(--ease-calm) both;
 }
 
-.action-url-pop .hud-input {
-  width: 290px;
-  min-width: 0;
-  padding: 5px 4px;
-  border: none;
-  background: transparent;
-}
-
 .action-url-pop > svg,
 .action-url-pop > button {
   flex-shrink: 0;
@@ -980,7 +999,9 @@ textarea {
   background: var(--studio-ink-strong);
   color: #fafafa;
   border-color: rgba(250, 161, 100, 0.5);
-  box-shadow: 0 0 0 3px rgba(250, 161, 100, 0.22), 0 18px 46px rgba(23, 23, 23, 0.26);
+  box-shadow:
+    0 0 0 3px rgba(250, 161, 100, 0.22),
+    0 18px 46px rgba(23, 23, 23, 0.26);
   padding: 6px 8px 6px 10px;
 }
 
@@ -1090,6 +1111,11 @@ textarea {
     transform 160ms var(--ease-calm);
 }
 
+.capsule-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .capsule-icon-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.9);
   color: var(--studio-ink-strong);
@@ -1107,11 +1133,6 @@ textarea {
 .capsule-icon-btn.is-send-ready:hover {
   background: #2f2f2f;
   color: #ffffff;
-}
-
-.capsule-icon-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
 }
 
 .capsule-text-form {
@@ -1148,7 +1169,8 @@ textarea {
 }
 
 @keyframes recPulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 1;
     transform: scale(1);
   }
@@ -1198,7 +1220,17 @@ textarea {
   color: var(--studio-ink-strong);
   width: 260px;
   outline: none;
-  transition: border-color var(--dur-ui) var(--ease-calm), background var(--dur-ui) var(--ease-calm);
+  transition:
+    border-color var(--dur-ui) var(--ease-calm),
+    background var(--dur-ui) var(--ease-calm);
+}
+
+.action-url-pop .hud-input {
+  width: 290px;
+  min-width: 0;
+  padding: 5px 4px;
+  border: none;
+  background: transparent;
 }
 
 .hud-input:focus {
@@ -1209,8 +1241,6 @@ textarea {
 .hud-input::placeholder {
   color: var(--studio-subtle);
 }
-
-/* Radial Tick Gauge (Laras Espresso tribute!) */
 
 .field-input {
   flex: 1;
@@ -1396,7 +1426,9 @@ textarea {
   border-radius: var(--radius-pill);
   background: var(--studio-surface-pure);
   border: 1px solid var(--studio-border);
-  transition: border-color var(--dur-ui) var(--ease-calm), box-shadow var(--dur-ui) var(--ease-calm);
+  transition:
+    border-color var(--dur-ui) var(--ease-calm),
+    box-shadow var(--dur-ui) var(--ease-calm);
 }
 
 .discover-steer-form:focus-within {
@@ -1488,7 +1520,9 @@ textarea {
   font-size: 12px;
   color: var(--studio-text);
   outline: none;
-  transition: border-color 180ms var(--ease-calm), background 180ms var(--ease-calm);
+  transition:
+    border-color 180ms var(--ease-calm),
+    background 180ms var(--ease-calm);
 }
 
 .discover-angle-input:focus {
@@ -1511,8 +1545,12 @@ textarea {
 }
 
 @keyframes discoverShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .discover-card {
@@ -1579,7 +1617,9 @@ textarea {
   gap: 6px;
   opacity: 0;
   transform: translateY(3px);
-  transition: opacity 180ms var(--ease-calm), transform 180ms var(--ease-calm);
+  transition:
+    opacity 180ms var(--ease-calm),
+    transform 180ms var(--ease-calm);
 }
 
 .discover-card:hover .discover-card-overlay,
@@ -1603,7 +1643,9 @@ textarea {
   font-weight: 500;
   cursor: pointer;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
-  transition: transform 140ms var(--ease-calm), background 160ms var(--ease-calm);
+  transition:
+    transform 140ms var(--ease-calm),
+    background 160ms var(--ease-calm);
 }
 
 .discover-pin-btn:hover:not(:disabled) {
@@ -1630,7 +1672,9 @@ textarea {
   justify-content: center;
   cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
-  transition: transform 140ms var(--ease-calm), background 160ms var(--ease-calm);
+  transition:
+    transform 140ms var(--ease-calm),
+    background 160ms var(--ease-calm);
 }
 
 .discover-pass-btn:hover {
@@ -1668,8 +1712,12 @@ textarea {
 }
 
 @keyframes spin360 {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .pin-card:focus-within .pin-delete-btn {

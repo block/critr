@@ -1,28 +1,36 @@
-import type { Board, BoardEdit, Critique, CritiqueInput, ImportOptions, Item, MoveRequest, Rule, Segment, Transcript } from '../src/model.ts';
-import type { DiscoveryOptions } from '../src/discovery.ts';
-import http from 'node:http';
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
-import path from 'node:path';
+import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { DiscoveryOptions } from '../src/discovery.ts';
+import { applyBoardEdit } from '../src/lib/boardEdits.ts';
+import type {
+  Board,
+  BoardEdit,
+  Critique,
+  CritiqueInput,
+  ImportOptions,
+  Item,
+  MoveRequest,
+  Rule,
+  Segment,
+  Transcript
+} from '../src/model.ts';
+import { discoverReferences } from './discover.ts';
+import { exportBoardToLocalFolder } from './exporter.ts';
 import {
   detectKind,
-  probeMedia,
-  extractVideoPoster,
-  extractVideoFrame,
   extractAudioWaveform,
-  generateDemoAssets
+  extractVideoFrame,
+  extractVideoPoster,
+  generateDemoAssets,
+  probeMedia
 } from './media.ts';
-import {
-  transcribeAudio,
-  bindTimelineToSegments
-} from './whisper.ts';
-import { exportBoardToLocalFolder } from './exporter.ts';
 import { createPinMoves } from './move-pin.ts';
-import { discoverReferences } from './discover.ts';
-import { applyBoardEdit } from '../src/lib/boardEdits.ts';
+import { bindTimelineToSegments, transcribeAudio } from './whisper.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../dist');
@@ -102,7 +110,11 @@ function updateBoard(id: string, edit: (board: Board) => Board | null) {
 }
 
 const pinMoves = createPinMoves({
-  root: WORKSPACE_ROOT, boardDir, readBoard, writeBoard, queueBoardWrite
+  root: WORKSPACE_ROOT,
+  boardDir,
+  readBoard,
+  writeBoard,
+  queueBoardWrite
 });
 await pinMoves.recover();
 
@@ -155,7 +167,11 @@ async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
   return JSON.parse(buf.toString('utf8'));
 }
 
-function serveFileWithRanges(req: http.IncomingMessage, res: http.ServerResponse, filePath: string) {
+function serveFileWithRanges(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  filePath: string
+) {
   if (!fsSync.existsSync(filePath)) {
     res.writeHead(404);
     res.end('Not found');
@@ -235,7 +251,7 @@ export const server = http.createServer(async (req, res) => {
 
     // POST /api/boards
     if (req.method === 'POST' && p === '/api/boards') {
-      const body = await readJsonBody<Pick<Board, "title" | "description">>(req);
+      const body = await readJsonBody<Pick<Board, 'title' | 'description'>>(req);
       const id = `board_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       const board: Board = {
         id,
@@ -277,8 +293,11 @@ export const server = http.createServer(async (req, res) => {
         const board = await updateBoard(id, (existing) => {
           if (body.updatedAt != null && body.updatedAt !== existing.updatedAt) return null;
           return {
-            ...existing, ...body,
-            id: existing.id, createdAt: existing.createdAt, updatedAt: existing.updatedAt
+            ...existing,
+            ...body,
+            id: existing.id,
+            createdAt: existing.createdAt,
+            updatedAt: existing.updatedAt
           };
         });
         if (!board) return sendJson(res, 409, { error: 'Board changed. Reload before saving.' });
@@ -291,7 +310,10 @@ export const server = http.createServer(async (req, res) => {
           return sendJson(res, 400, { error: 'Provide board edits' });
         }
         const board = await updateBoard(id, (existing) =>
-          edits.reduce<Board | null>((current, edit) => current && applyBoardEdit(current, edit), existing)
+          edits.reduce<Board | null>(
+            (current, edit) => current && applyBoardEdit(current, edit),
+            existing
+          )
         );
         if (!board) return sendJson(res, 400, { error: 'Unknown board edit' });
         return sendJson(res, 200, { updatedAt: board.updatedAt });
@@ -299,9 +321,14 @@ export const server = http.createServer(async (req, res) => {
 
       if (req.method === 'POST' && sub === '/move-item') {
         const { itemId, destinationId, operationId } = await readJsonBody<MoveRequest>(req);
-        if (typeof itemId !== 'string' || typeof destinationId !== 'string' ||
-            !/^board_[a-zA-Z0-9_-]+$/.test(destinationId) || destinationId === id ||
-            typeof operationId !== 'string' || !/^[a-f0-9-]{36}$/.test(operationId)) {
+        if (
+          typeof itemId !== 'string' ||
+          typeof destinationId !== 'string' ||
+          !/^board_[a-zA-Z0-9_-]+$/.test(destinationId) ||
+          destinationId === id ||
+          typeof operationId !== 'string' ||
+          !/^[a-f0-9-]{36}$/.test(operationId)
+        ) {
           return sendJson(res, 400, { error: 'Choose a valid destination board and pin' });
         }
         const moved = await pinMoves.move(id, { itemId, destinationId, operationId });
@@ -323,7 +350,8 @@ export const server = http.createServer(async (req, res) => {
         const mediaDir = path.join(boardDir(id), 'media');
         const demoItems = await generateDemoAssets(mediaDir);
         const board = await updateBoard(id, (current) => ({
-          ...current, items: [...(current.items || []), ...demoItems]
+          ...current,
+          items: [...(current.items || []), ...demoItems]
         }));
         return sendJson(res, 200, { board, added: demoItems });
       }
@@ -333,8 +361,22 @@ export const server = http.createServer(async (req, res) => {
         await readBoard(id);
         const rawName = decodeURIComponent(String(req.headers['x-filename'] || 'upload.png'));
         const contentType = req.headers['content-type'] || 'application/octet-stream';
-        const ext = path.extname(rawName) || (contentType.includes('mp4') ? '.mp4' : contentType.includes('webm') ? '.webm' : contentType.includes('mpeg') ? '.mp3' : contentType.includes('wav') ? '.wav' : '.png');
-        const safeBase = path.basename(rawName, path.extname(rawName)).replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 40) || 'asset';
+        const ext =
+          path.extname(rawName) ||
+          (contentType.includes('mp4')
+            ? '.mp4'
+            : contentType.includes('webm')
+              ? '.webm'
+              : contentType.includes('mpeg')
+                ? '.mp3'
+                : contentType.includes('wav')
+                  ? '.wav'
+                  : '.png');
+        const safeBase =
+          path
+            .basename(rawName, path.extname(rawName))
+            .replace(/[^a-zA-Z0-9_-]+/g, '-')
+            .slice(0, 40) || 'asset';
         const uniqueName = `${safeBase}-${randomUUID()}${ext.toLowerCase()}`;
         const mediaDir = path.join(boardDir(id), 'media');
         await fs.mkdir(mediaDir, { recursive: true });
@@ -357,7 +399,9 @@ export const server = http.createServer(async (req, res) => {
 
         const item: Item = {
           id: `item_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-          title: decodeURIComponent(String(req.headers['x-title'] || '')) || path.basename(rawName, path.extname(rawName)),
+          title:
+            decodeURIComponent(String(req.headers['x-title'] || '')) ||
+            path.basename(rawName, path.extname(rawName)),
           kind,
           filename: uniqueName,
           poster,
@@ -370,7 +414,8 @@ export const server = http.createServer(async (req, res) => {
         };
 
         const board = await updateBoard(id, (current) => ({
-          ...current, items: [...(current.items || []), item]
+          ...current,
+          items: [...(current.items || []), item]
         }));
         return sendJson(res, 201, { item, board });
       }
@@ -393,11 +438,11 @@ export const server = http.createServer(async (req, res) => {
         };
         let resp = await fetch(targetUrl, fetchOpts).catch(() => null);
         let fetchedUrl = targetUrl;
-        if ((!resp || !resp.ok) && fallbackUrl.startsWith('http')) {
+        if (!resp?.ok && fallbackUrl.startsWith('http')) {
           resp = await fetch(fallbackUrl, fetchOpts).catch(() => null);
           fetchedUrl = fallbackUrl;
         }
-        if (!resp || !resp.ok) {
+        if (!resp?.ok) {
           return sendJson(res, 400, { error: `Fetch failed (${resp?.status || 'network'})` });
         }
         const contentType = resp.headers.get('content-type') || 'application/octet-stream';
@@ -413,7 +458,9 @@ export const server = http.createServer(async (req, res) => {
           else if (contentType.includes('wav')) ext = '.wav';
           else ext = '.jpg';
         }
-        const safeBase = (path.basename(urlPath, path.extname(urlPath)) || 'clipped').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 36);
+        const safeBase = (path.basename(urlPath, path.extname(urlPath)) || 'clipped')
+          .replace(/[^a-zA-Z0-9_-]+/g, '-')
+          .slice(0, 36);
         const uniqueName = `${safeBase}-${randomUUID()}${ext}`;
         const mediaDir = path.join(boardDir(id), 'media');
         await fs.mkdir(mediaDir, { recursive: true });
@@ -448,7 +495,8 @@ export const server = http.createServer(async (req, res) => {
           createdAt: Date.now()
         };
         const board = await updateBoard(id, (current) => ({
-          ...current, items: [...(current.items || []), item]
+          ...current,
+          items: [...(current.items || []), item]
         }));
         return sendJson(res, 201, { item, board });
       }
@@ -472,9 +520,14 @@ export const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && sub === '/critiques') {
         const original = await readBoard(id);
         const body = await readJsonBody<CritiqueInput>(req);
-        const recordingId = body.audioBase64 && typeof body.requestId === 'string' &&
-          /^[a-f0-9-]{36}$/.test(body.requestId) ? body.requestId : null;
-        const saved = recordingId && original.critiques.find((critique) => critique.requestId === recordingId);
+        const recordingId =
+          body.audioBase64 &&
+          typeof body.requestId === 'string' &&
+          /^[a-f0-9-]{36}$/.test(body.requestId)
+            ? body.requestId
+            : null;
+        const saved =
+          recordingId && original.critiques.find((critique) => critique.requestId === recordingId);
         if (saved) return sendJson(res, 200, { critique: saved, board: original });
         const mediaDir = path.join(boardDir(id), 'media');
         await fs.mkdir(mediaDir, { recursive: true });
@@ -483,7 +536,11 @@ export const server = http.createServer(async (req, res) => {
         if (body.audioBase64) {
           const commaIdx = body.audioBase64.indexOf(',');
           const b64 = commaIdx >= 0 ? body.audioBase64.slice(commaIdx + 1) : body.audioBase64;
-          const ext = body.mimeType?.includes('mp4') ? '.mp4' : body.mimeType?.includes('ogg') ? '.ogg' : '.webm';
+          const ext = body.mimeType?.includes('mp4')
+            ? '.mp4'
+            : body.mimeType?.includes('ogg')
+              ? '.ogg'
+              : '.webm';
           const audioFile = path.join(mediaDir, `critique-raw-${randomUUID()}${ext}`);
           await fs.writeFile(audioFile, Buffer.from(b64, 'base64'));
           try {
@@ -507,7 +564,9 @@ export const server = http.createServer(async (req, res) => {
         const bound = bindTimelineToSegments(rawSegments, body.timeline || []);
 
         if (body.audioBase64 && !bound.length) {
-          return sendJson(res, 422, { error: 'No speech detected. Retry or discard the recording.' });
+          return sendJson(res, 422, {
+            error: 'No speech detected. Retry or discard the recording.'
+          });
         }
 
         // Extract keyframes immediately for any bound video moments so UI & contact sheet can render them
@@ -536,7 +595,9 @@ export const server = http.createServer(async (req, res) => {
         let existing: Critique | undefined;
         const board = await updateBoard(id, (current) => {
           const critiques = current.critiques || [];
-          existing = recordingId ? critiques.find((entry) => entry.requestId === recordingId) : undefined;
+          existing = recordingId
+            ? critiques.find((entry) => entry.requestId === recordingId)
+            : undefined;
           if (existing) return current;
           critique.title ||= `Critique #${critiques.length + 1}`;
           return {
@@ -546,9 +607,11 @@ export const server = http.createServer(async (req, res) => {
           };
         });
         if (existing) {
-          await Promise.allSettled(bound.flatMap((segment) => segment.keyframeFile ? [segment.keyframeFile] : []).map((file) =>
-            fs.rm(path.join(mediaDir, file), { force: true })
-          ));
+          await Promise.allSettled(
+            bound
+              .flatMap((segment) => (segment.keyframeFile ? [segment.keyframeFile] : []))
+              .map((file) => fs.rm(path.join(mediaDir, file), { force: true }))
+          );
         }
         return sendJson(res, existing ? 200 : 201, { critique: existing || critique, board });
       }
@@ -556,29 +619,34 @@ export const server = http.createServer(async (req, res) => {
       // POST /api/boards/:id/export
       if (req.method === 'POST' && sub === '/export') {
         const body = await readJsonBody<{ board?: Board; contactSheetBase64?: string }>(req);
-        const exported = await queueBoardWrite(id, async () => {
-          const board = await readBoard(id);
-          if (body.board) {
-            Object.assign(board, {
-              title: body.board.title ?? board.title,
-              description: body.board.description ?? board.description,
-              items: body.board.items ?? board.items,
-              critiques: body.board.critiques ?? board.critiques,
-              rules: body.board.rules ?? board.rules,
-              swatches: body.board.swatches ?? board.swatches
+        const exported = await queueBoardWrite(
+          id,
+          async () => {
+            const board = await readBoard(id);
+            if (body.board) {
+              Object.assign(board, {
+                title: body.board.title ?? board.title,
+                description: body.board.description ?? board.description,
+                items: body.board.items ?? board.items,
+                critiques: body.board.critiques ?? board.critiques,
+                rules: body.board.rules ?? board.rules,
+                swatches: body.board.swatches ?? board.swatches
+              });
+            }
+            const mediaDir = path.join(boardDir(id), 'media');
+            const result = await exportBoardToLocalFolder({
+              board,
+              workspaceMediaDir: mediaDir,
+              contactSheetBase64: body.contactSheetBase64 || null
             });
-          }
-          const mediaDir = path.join(boardDir(id), 'media');
-          const result = await exportBoardToLocalFolder({
-            board,
-            workspaceMediaDir: mediaDir,
-            contactSheetBase64: body.contactSheetBase64 || null
-          });
-          const updated = await updateBoard(id, (current) => ({
-            ...current, lastExportPath: result.exportPath
-          }));
-          return { ...result, board: updated };
-        }, boardExports);
+            const updated = await updateBoard(id, (current) => ({
+              ...current,
+              lastExportPath: result.exportPath
+            }));
+            return { ...result, board: updated };
+          },
+          boardExports
+        );
         return sendJson(res, 200, exported);
       }
 
