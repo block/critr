@@ -14,7 +14,10 @@ function fmtTime(ms = 0) {
 function note(s: Segment, art: string | undefined) {
   const tag = s.stance === 'avoid' ? 'AVOID' : s.stance === 'keep' ? 'KEEP' : 'NOTE';
   const loc = [];
-  if (s.box) loc.push(`cropped region \`./${art || ''}\``);
+  if (s.box) {
+    loc.push(art ? `cropped region \`./${art}\`` : 'crop unavailable');
+    if (art && !s.box.coordinateSpace) loc.push('older selection may not match the preview');
+  }
   if (typeof s.mediaTime === 'number')
     loc.push(`video @ ${s.mediaTime.toFixed(1)}s${art ? ` (\`./${art}\`)` : ''}`);
   if (s.anchorType === 'sound_play') loc.push('played sound');

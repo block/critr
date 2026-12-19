@@ -1,9 +1,25 @@
 import type React from 'react';
 import { useRef, useState } from 'react';
 import { mediaUrl } from '../lib/api.ts';
-import type { Box, Segment } from '../model.ts';
+import type { Box } from '../model.ts';
 import { ImageIcon } from './icons.tsx';
 import { type CardProps, PinActions, type PinEvents, SelectPin } from './PinControls.tsx';
+
+function RegionBox({ box, label, saved = false }: { box: Box; label?: string; saved?: boolean }) {
+  return (
+    <div
+      className={saved ? 'pin-region-box saved' : 'pin-region-box'}
+      style={{
+        left: `${box.x * 100}%`,
+        top: `${box.y * 100}%`,
+        width: `${box.w * 100}%`,
+        height: `${box.h * 100}%`
+      }}
+    >
+      {label && <span className="pin-region-tag">{label}</span>}
+    </div>
+  );
+}
 
 export default function ImagePinCard({
   item,
@@ -22,8 +38,9 @@ export default function ImagePinCard({
   const [dragBox, setDragBox] = useState<Box | null>(null);
   const startRef = useRef<Pick<Box, 'x' | 'y'> | null>(null);
 
+  const imageRef = useRef<HTMLImageElement>(null);
   const getNorm = (e: React.MouseEvent) => {
-    const rect = e.currentTarget.getBoundingClientRect();
+    const rect = (imageRef.current ?? e.currentTarget).getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
@@ -55,12 +72,22 @@ export default function ImagePinCard({
     const finalBox = dragBox;
     startRef.current = null;
     setDragBox(null);
-    if (finalBox && finalBox.w > 0.04 && finalBox.h > 0.04) {
-      onRegionBox(item, finalBox);
+    const bounds = imageRef.current?.getBoundingClientRect();
+    if (finalBox && bounds && finalBox.w * bounds.width >= 8 && finalBox.h * bounds.height >= 8) {
+      onRegionBox(item, { ...finalBox, coordinateSpace: 'image' });
     }
   };
 
-  const savedBoxes = notes.filter((n): n is Segment & { box: Box } => Boolean(n.box));
+  const imageBoxes: React.ReactElement[] = [];
+  const previewBoxes: React.ReactElement[] = [];
+  for (const { id, box } of notes) {
+    if (!box) continue;
+    const number = String(imageBoxes.length + previewBoxes.length + 1).padStart(2, '0');
+    const legacy = !box.coordinateSpace;
+    const label = legacy ? `${number} · Older selection` : number;
+    const boxes = legacy ? previewBoxes : imageBoxes;
+    boxes.push(<RegionBox key={id} box={box} label={label} saved />);
+  }
 
   return (
     <article
@@ -70,61 +97,27 @@ export default function ImagePinCard({
     >
       <SelectPin item={item} onFocus={onFocus} />
       <figure
-        className="relative m-0 overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
+        className="relative m-0 flex max-h-[540px] items-center overflow-hidden rounded-inner bg-[#eaeae8] select-none cursor-crosshair"
         aria-label={`Select a detail on ${item.title}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={finishDrag}
         onMouseLeave={finishDrag}
       >
-        <img
-          className="block h-auto max-h-[540px] w-full rounded-inner object-cover"
-          src={mediaUrl(boardId, item.filename)}
-          alt={item.title}
-          draggable={false}
-        />
-
-        {savedBoxes.map((n, idx) => (
-          <div
-            key={n.id}
-            className="pin-region-box saved"
-            style={{
-              left: `${n.box.x * 100}%`,
-              top: `${n.box.y * 100}%`,
-              width: `${n.box.w * 100}%`,
-              height: `${n.box.h * 100}%`
-            }}
-          >
-            <span className="pin-region-tag">0{idx + 1}</span>
-          </div>
-        ))}
-
-        {liveBox && (
-          <div
-            className="pin-region-box"
-            style={{
-              left: `${liveBox.x * 100}%`,
-              top: `${liveBox.y * 100}%`,
-              width: `${liveBox.w * 100}%`,
-              height: `${liveBox.h * 100}%`
-            }}
-          >
-            <span className="pin-region-tag">DETAIL</span>
-          </div>
-        )}
-
-        {dragBox && dragBox.w > 0.01 && (
-          <div
-            className="pin-region-box"
-            style={{
-              left: `${dragBox.x * 100}%`,
-              top: `${dragBox.y * 100}%`,
-              width: `${dragBox.w * 100}%`,
-              height: `${dragBox.h * 100}%`
-            }}
+        <div className="relative w-full shrink-0">
+          <img
+            ref={imageRef}
+            className="block h-auto w-full rounded-inner"
+            src={mediaUrl(boardId, item.filename)}
+            alt={item.title}
+            draggable={false}
           />
-        )}
 
+          {imageBoxes}
+          {liveBox && <RegionBox box={liveBox} label="DETAIL" />}
+          {dragBox && dragBox.w > 0.01 && <RegionBox box={dragBox} />}
+        </div>
+        {previewBoxes}
         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex items-center justify-between">
           <span className={`pin-kind-pill ${isFocused && isRecording ? 'pin-live-badge' : ''}`}>
             <ImageIcon size={14} />
@@ -150,6 +143,11 @@ export default function ImagePinCard({
             </span>
           )}
         </div>
+        {previewBoxes.length > 0 && (
+          <p className="m-0 text-detail text-muted">
+            Redraw older selections before exporting so the crops match the preview.
+          </p>
+        )}
         {notes.slice(0, 2).map((n) => (
           <div key={n.id} className={`pin-note-preview ${n.stance}`}>
             “{n.text}”
