@@ -4,9 +4,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { Board } from '../src/model.ts';
+import type { Board, Box } from '../src/model.ts';
 import { exportBoardToLocalFolder } from './exporter.ts';
 import { makeBoard, makeCritique, makeItem, makeSegment } from './fixtures.ts';
+import { probeMedia } from './media.ts';
 
 test('legacy segment collisions export distinct frames while unique caches are reused', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'critr-export-'));
@@ -104,4 +105,49 @@ test('the pack uses the same deduplicated principles and audio references in Mar
     ['- Keep it quiet.', '- Avoid reverb.']
   );
   assert.ok(markdown.includes('### Overall Board Notes'));
+});
+
+test('small JPEG selections export exact pixels and missing crops are reported', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'critr-crops-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  t.mock.method(os, 'homedir', () => dir);
+  const item = makeItem('thumbnail', { filename: 'thumbnail.jpg' });
+  execFileSync(process.env.FFMPEG_BIN || 'ffmpeg', [
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=green:size=40x40',
+    '-frames:v',
+    '1',
+    '-pix_fmt',
+    'yuvj420p',
+    path.join(dir, item.filename)
+  ]);
+  const broken = makeItem('broken');
+  await fs.writeFile(path.join(dir, broken.filename), 'invalid image');
+  const box: Box = { coordinateSpace: 'image', x: 0.2, y: 0.2, w: 0.025, h: 0.025 };
+  const segments = [
+    makeSegment('pixel', item.id, { box }),
+    makeSegment('corner', item.id, { box: { ...box, x: 0.999, y: 0.999, w: 0.001, h: 0.001 } }),
+    makeSegment('failed', broken.id, { box, text: 'Missing detail' })
+  ];
+  const { exportPath, markdown } = await exportBoardToLocalFolder({
+    board: makeBoard('board_crops', {
+      items: [item, broken],
+      critiques: [makeCritique(segments)]
+    }),
+    workspaceMediaDir: dir
+  });
+  const tokens = JSON.parse(await fs.readFile(path.join(exportPath, 'tokens.json'), 'utf8'));
+  for (const note of tokens.references[0].notes) {
+    assert.ok(note.artifact);
+    const { width, height } = await probeMedia(path.join(exportPath, note.artifact));
+    assert.deepEqual([width, height], [1, 1]);
+    assert.ok(markdown.includes(`cropped region \`./${note.artifact}\``));
+  }
+  assert.equal(tokens.references[1].notes[0].artifact, null);
+  assert.match(markdown, /Missing detail.*crop unavailable/);
+  assert.doesNotMatch(markdown, /cropped region `\.\/`/);
 });

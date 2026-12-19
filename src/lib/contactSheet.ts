@@ -223,8 +223,9 @@ async function drawCard(ctx: CanvasRenderingContext2D, board: Board, c: Card, i:
 
   // Caption area
   const tag = c.stance === 'avoid' ? 'AVOID' : c.stance === 'keep' ? 'KEEP' : 'REF';
+  const cropLabel = c.box?.coordinateSpace ? ' · CROP' : ' · CHECK OLDER CROP';
   const metaSuffix =
-    typeof c.mediaTime === 'number' ? ` · @${c.mediaTime.toFixed(1)}s` : c.box ? ' · CROP' : '';
+    typeof c.mediaTime === 'number' ? ` · @${c.mediaTime.toFixed(1)}s` : c.box ? cropLabel : '';
   ctx.fillStyle = c.stance === 'avoid' ? '#B84242' : '#777777';
   ctx.font = '600 10.5px ui-monospace, Menlo, monospace';
   ctx.fillText(`${tag}${metaSuffix} · ${c.item.title}`, x + 16, my + mediaH + 24);

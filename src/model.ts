@@ -1,4 +1,6 @@
 export interface Box {
+  // Older boxes used the visible preview and didn't record its dimensions.
+  coordinateSpace?: 'image';
   x: number;
   y: number;
   w: number;

@@ -1,11 +1,19 @@
 import React from 'react';
-import type { Board, NoteChanges, Stance } from '../model.ts';
+import type { Board, NoteChanges, Segment, Stance } from '../model.ts';
 import { Compass, FolderOpen, Trash, X } from './icons.tsx';
 
 function fmtMs(ms = 0) {
   const s = Math.floor(ms / 1000);
   const m = Math.floor(s / 60);
   return `${m}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function NoteLocation({ box, mediaTime }: Pick<Segment, 'box' | 'mediaTime'>) {
+  const labels = [];
+  if (box) labels.push(box.coordinateSpace ? 'Crop' : 'Older selection');
+  if (typeof mediaTime === 'number') labels.push(`@${mediaTime.toFixed(1)}s`);
+  if (!labels.length) return null;
+  return <span className="whitespace-nowrap text-muted">{labels.join(' · ')}</span>;
 }
 
 interface CritiquePanelProps {
@@ -82,8 +90,6 @@ export default function CritiquePanel({
 
               {(crit.segments || []).map((seg) => {
                 const refItem = seg.itemId ? itemById.get(seg.itemId) : null;
-                const { mediaTime } = seg;
-                const hasMediaTime = typeof mediaTime === 'number';
                 return (
                   <article
                     key={seg.id}
@@ -118,13 +124,7 @@ export default function CritiquePanel({
                       </div>
 
                       <div className="flex items-center gap-1.5">
-                        {(seg.box || hasMediaTime) && (
-                          <span className="whitespace-nowrap text-muted">
-                            {seg.box && 'Crop'}
-                            {seg.box && hasMediaTime && ' · '}
-                            {hasMediaTime && `@${mediaTime.toFixed(1)}s`}
-                          </span>
-                        )}
+                        <NoteLocation box={seg.box} mediaTime={seg.mediaTime} />
                         <button
                           type="button"
                           className="relative btn btn-ghost btn-sm icon-btn size-[22px] p-0"

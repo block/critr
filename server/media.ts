@@ -103,19 +103,24 @@ export async function extractVideoFrame(videoPath: string, timeSec: number, outP
 }
 
 export async function cropImageRegion(imagePath: string, box: Box, outPath: string) {
-  if (!box) return false;
-  const x = Math.max(0, Math.min(1, Number(box.x) || 0));
-  const y = Math.max(0, Math.min(1, Number(box.y) || 0));
-  const w = Math.max(0, Math.min(1 - x, Number(box.w) || 0.25));
-  const h = Math.max(0, Math.min(1 - y, Number(box.h) || 0.25));
-  if (!w || !h) return false;
+  if (!box || ![box.x, box.y, box.w, box.h].every(Number.isFinite)) return false;
+  const x = Math.max(0, box.x);
+  const y = Math.max(0, box.y);
+  const w = Math.min(1 - x, box.w);
+  const h = Math.min(1 - y, box.h);
+  if (w <= 0 || h <= 0) return false;
+
+  // Use the decoded dimensions after rotation. Without exact, subsampled JPEGs
+  // round odd sizes down to even numbers, including one pixel down to zero.
+  const width = `'max(1,round(iw*${w}))'`;
+  const height = `'max(1,round(ih*${h}))'`;
   try {
     await execFileAsync(FFMPEG, [
       '-y',
       '-i',
       imagePath,
       '-vf',
-      `crop=iw*${w.toFixed(4)}:ih*${h.toFixed(4)}:iw*${x.toFixed(4)}:ih*${y.toFixed(4)}`,
+      `crop=${width}:${height}:iw*${x}:ih*${y}:exact=1`,
       outPath
     ]);
     return true;
